@@ -11,7 +11,11 @@ import {
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { offlineAlbumList, offlinePage } from '/@/renderer/features/offline/offline-songs';
+import {
+    offlineAlbumList,
+    offlinePage,
+    sortOfflineAlbums,
+} from '/@/renderer/features/offline/offline-songs';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
     Album,
@@ -184,9 +188,13 @@ function useAlbumListInfinite(
                 }
 
                 const startIndex = Number(pageParam);
-                const items = offlinePage(offlineAlbumList(), startIndex, itemLimit);
+                // Sort (and for RANDOM shuffle) the offline list the same way the
+                // server would, so the home carousels differ from each other and
+                // "explore" is actually random instead of always A-Z.
+                const sorted = sortOfflineAlbums(offlineAlbumList(), sortBy, sortOrder);
+                const items = offlinePage(sorted, startIndex, itemLimit);
 
-                return { items, startIndex, totalRecordCount: items.length };
+                return { items, startIndex, totalRecordCount: sorted.length };
             }
         },
         queryKey: overrideQueryKey || defaultQueryKey,

@@ -20,12 +20,14 @@ export type OfflineSlice = {
         clear: () => Promise<void>;
         download: (requests: OfflineDownloadRequest[]) => Promise<number>;
         /** Backfills artwork for downloads that were saved without a cover. */
-        fetchCovers: (requests: OfflineCoverRequest[]) => Promise<void>;
+        fetchCovers: (requests: OfflineCoverRequest[]) => Promise<number>;
         load: () => void;
         openFolder: () => Promise<void>;
+        pause: () => Promise<void>;
         pickFolder: () => Promise<void>;
         refresh: () => Promise<void>;
         remove: (key: string) => Promise<void>;
+        resume: () => Promise<void>;
     };
     items: Record<string, OfflineItem>;
     progress: Record<string, OfflineProgress>;
@@ -81,7 +83,7 @@ export const useOfflineStore = create<OfflineSlice>()((set, get) => ({
         },
         fetchCovers: async (requests) => {
             if (!offlineApi || requests.length === 0) {
-                return;
+                return 0;
             }
 
             const updated = await offlineApi.fetchCovers(requests);
@@ -89,6 +91,8 @@ export const useOfflineStore = create<OfflineSlice>()((set, get) => ({
             if (updated > 0) {
                 await get().actions.refresh();
             }
+
+            return updated;
         },
         load: () => {
             if (!offlineApi || subscribed) {
@@ -130,6 +134,10 @@ export const useOfflineStore = create<OfflineSlice>()((set, get) => ({
         openFolder: async () => {
             await offlineApi?.openFolder();
         },
+        pause: async () => {
+            await offlineApi?.pause();
+            await get().actions.refresh();
+        },
         pickFolder: async () => {
             await offlineApi?.pickFolder();
             await get().actions.refresh();
@@ -152,6 +160,10 @@ export const useOfflineStore = create<OfflineSlice>()((set, get) => ({
         },
         remove: async (key) => {
             await offlineApi?.remove(key);
+            await get().actions.refresh();
+        },
+        resume: async () => {
+            await offlineApi?.resume();
             await get().actions.refresh();
         },
     },

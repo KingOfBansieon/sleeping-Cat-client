@@ -6,9 +6,11 @@ import {
     Album,
     AlbumArtist,
     AlbumListResponse,
+    AlbumListSort,
     LibraryItem,
     ServerType,
     Song,
+    SortOrder,
 } from '/@/shared/types/domain-types';
 import { offlineCoverUrl } from '/@/shared/types/offline-types';
 
@@ -341,6 +343,7 @@ export const offlineSongsForItemType = (itemType: LibraryItem, ids: string[]): S
 
 interface OfflineLists {
     albums: Album[];
+    albumsShuffled: Album[];
     artists: AlbumArtist[];
     byAlbumId: Map<string, OfflineItem[]>;
     byArtist: Map<string, OfflineItem[]>;
@@ -382,8 +385,11 @@ const offlineLists = (): OfflineLists => {
         addToGroup(byArtist, item.song.album || '', item);
     }
 
+    const albums = groupOfflineItemsByAlbum(sorted).map((group) => offlineAlbumFromItems(group));
+
     listCache = {
-        albums: groupOfflineItemsByAlbum(sorted).map((group) => offlineAlbumFromItems(group)),
+        albums,
+        albumsShuffled: shuffleAlbums(albums),
         artists: groupOfflineItemsByArtist(sorted).map((group) => offlineArtistFromItems(group)),
         byAlbumId,
         byArtist,
@@ -395,6 +401,50 @@ const offlineLists = (): OfflineLists => {
 };
 
 export const offlineAlbumList = (): Album[] => offlineLists().albums;
+
+/**
+ * Applies the requested sort to the offline album list. There is no server to
+ * ask, so the offline fields stand in: RANDOM shuffles (a stable shuffle per
+ * index generation, so paged carousels do not reshuffle between pages),
+ * RECENTLY_ADDED maps to the download date, RELEASE_DATE to the release year,
+ * everything else falls back to the name.
+ */
+export const sortOfflineAlbums = (
+    albums: Album[],
+    sortBy: AlbumListSort,
+    sortOrder: SortOrder,
+): Album[] => {
+    if (sortBy === AlbumListSort.RANDOM) {
+        return offlineLists().albumsShuffled;
+    }
+
+    const dir = sortOrder === SortOrder.DESC ? -1 : 1;
+    const copy = [...albums];
+
+    switch (sortBy) {
+        case AlbumListSort.RECENTLY_ADDED:
+            return copy.sort(
+                (a, b) => dir * (Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? '')),
+            );
+        case AlbumListSort.RELEASE_DATE:
+        case AlbumListSort.YEAR:
+            return copy.sort((a, b) => dir * ((b.releaseYear ?? 0) - (a.releaseYear ?? 0)));
+        default:
+            return copy.sort((a, b) => dir * a.name.localeCompare(b.name));
+    }
+};
+
+/** Fisher-Yates shuffle, computed once per offline index generation. */
+const shuffleAlbums = (albums: Album[]): Album[] => {
+    const copy = [...albums];
+
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+
+    return copy;
+};
 
 export const offlineAlbumArtistList = (): AlbumArtist[] => offlineLists().artists;
 

@@ -29,6 +29,9 @@ const submit = (args: SubmitArgs): Promise<{ queued: boolean; reason?: string }>
 
 const status = (): Promise<ListenBrainzStatus> => ipcRenderer.invoke('listenbrainz-status');
 
+// Triggers an immediate flush of the on-disk listen queue in the main process.
+const flush = (): Promise<ListenBrainzStatus> => ipcRenderer.invoke('listenbrainz-flush');
+
 const validateToken = (args: {
     instanceUrl?: string;
     token: string;
@@ -36,6 +39,7 @@ const validateToken = (args: {
     ipcRenderer.invoke('listenbrainz-validate-token', args);
 
 export const listenbrainz = {
+    flush,
     status,
     submit,
     validateToken,

@@ -304,7 +304,7 @@ export const startListenBrainzQueue = async () => {
 
 ipcMain.handle('listenbrainz-submit', async (_event, args: SubmitArgs) => submit(args));
 
-ipcMain.handle('listenbrainz-status', async (): Promise<ListenBrainzStatus> => {
+const status = async (): Promise<ListenBrainzStatus> => {
     const queue = await load();
 
     return {
@@ -313,6 +313,17 @@ ipcMain.handle('listenbrainz-status', async (): Promise<ListenBrainzStatus> => {
         pending: queue.length,
         submitted,
     };
+};
+
+ipcMain.handle('listenbrainz-status', () => status());
+
+// Lets the renderer trigger an immediate flush, e.g. when the network comes
+// back after offline playback - queued listens then go out at once instead of
+// waiting for the next retry tick.
+ipcMain.handle('listenbrainz-flush', async (): Promise<ListenBrainzStatus> => {
+    await flush();
+
+    return status();
 });
 
 ipcMain.handle(

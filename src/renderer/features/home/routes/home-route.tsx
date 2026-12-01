@@ -8,7 +8,7 @@ import { AlbumArtistInfiniteCarousel } from '/@/renderer/features/artists/compon
 import { AlbumInfiniteFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-feature-carousel';
 import { AlbumInfiniteSingleFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-single-feature-carousel';
 import { PlaylistInfiniteCarousel } from '/@/renderer/features/home/components/playlist-infinite-carousel';
-import { isServerUnreachable } from '/@/renderer/features/offline/offline-cooldown';
+import { useServerReachable } from '/@/renderer/features/offline/offline-cooldown';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
@@ -96,7 +96,9 @@ const HomeRoute = () => {
 
     // Offline there is no play count, recently played or release data, so those
     // carousels would only repeat the A-Z fallback - hide them while offline.
-    const offline = useOfflineMode() || isServerUnreachable();
+    const offlineMode = useOfflineMode();
+    const serverReachable = useServerReachable();
+    const offline = offlineMode || !serverReachable;
     const OFFLINE_HIDDEN_HOME_ITEMS = new Set<HomeItem>([
         HomeItem.MOST_PLAYED,
         HomeItem.RECENTLY_PLAYED,
@@ -152,7 +154,11 @@ const HomeRoute = () => {
                                         key="home-artists"
                                         offlineFallback
                                         rowCount={1}
-                                        sortBy={AlbumArtistListSort.NAME}
+                                        sortBy={
+                                            offline
+                                                ? AlbumArtistListSort.RANDOM
+                                                : AlbumArtistListSort.NAME
+                                        }
                                         sortOrder={SortOrder.ASC}
                                         title={t('page.home.artists')}
                                     />

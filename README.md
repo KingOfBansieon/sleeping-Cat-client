@@ -42,22 +42,6 @@ Sleeping Cat connects to your own music server and gives you a fast, keyboard fr
 - When the server is unreachable the app switches to offline mode by itself and lands on the home page
 - ListenBrainz scrobbles from offline playback are stored encrypted on disk and retried until they go through
 
-### Remote control
-
-- Optional web remote on your LAN (configurable port, password protected, loopback-only without a password) to control playback from your phone
-
-### Interface
-
-- 33 bundled themes plus custom themes and custom CSS
-- Light and dark palettes, round artist artwork, sticky headers, compact and expanded playerbar
-- Butterchurn and AudioMotion visualizers
-- Translated into 39 languages
-
-### Security
-
-- Sandboxed renderer with context isolation, no Node in the page, strict CSP
-- Credentials and tokens stored encrypted in the OS keychain, never in plain text
-- Hardened builds: Electron fuses (no RunAsNode, asar integrity validation, cookie encryption), no production sourcemaps shipped
 
 ## Screenshots
 

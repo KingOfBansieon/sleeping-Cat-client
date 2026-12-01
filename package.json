@@ -1,6 +1,6 @@
 {
     "name": "sleeping-cat",
-    "version": "0.3.0",
+    "version": "0.2.1",
     "description": "A modern self-hosted music player.",
     "keywords": [
         "subsonic",
@@ -9,9 +9,9 @@
         "react",
         "electron"
     ],
-    "homepage": "https://github.com/KingOfBansieon/Sleeping-Cat",
+    "homepage": "https://github.com/KingOfBansieon/sleeping-Cat-client",
     "bugs": {
-        "url": "https://github.com/KingOfBansieon/Sleeping-Cat/issues"
+        "url": "https://github.com/KingOfBansieon/sleeping-Cat-client/issues"
     },
     "license": "GPL-3.0",
     "author": {

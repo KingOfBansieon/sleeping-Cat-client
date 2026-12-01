@@ -307,14 +307,14 @@ export default class MenuBuilder {
             submenu: [
                 {
                     click() {
-                        shell.openExternal('https://github.com/KingOfBansieon/Sleeping-Cat');
+                        shell.openExternal('https://github.com/KingOfBansieon/sleeping-Cat-client');
                     },
                     label: 'Learn More',
                 },
                 {
                     click() {
                         shell.openExternal(
-                            'https://github.com/KingOfBansieon/Sleeping-Cat?tab=readme-ov-file#getting-started',
+                            'https://github.com/KingOfBansieon/sleeping-Cat-client?tab=readme-ov-file#getting-started',
                         );
                     },
                     label: 'Documentation',
@@ -322,14 +322,16 @@ export default class MenuBuilder {
                 {
                     click() {
                         shell.openExternal(
-                            'https://github.com/KingOfBansieon/Sleeping-Cat/discussions',
+                            'https://github.com/KingOfBansieon/sleeping-Cat-client/discussions',
                         );
                     },
                     label: 'Community Discussions',
                 },
                 {
                     click() {
-                        shell.openExternal('https://github.com/KingOfBansieon/Sleeping-Cat/issues');
+                        shell.openExternal(
+                            'https://github.com/KingOfBansieon/sleeping-Cat-client/issues',
+                        );
                     },
                     label: 'Search Issues',
                 },
@@ -419,14 +421,16 @@ export default class MenuBuilder {
                 submenu: [
                     {
                         click() {
-                            shell.openExternal('https://github.com/KingOfBansieon/Sleeping-Cat');
+                            shell.openExternal(
+                                'https://github.com/KingOfBansieon/sleeping-Cat-client',
+                            );
                         },
                         label: 'Learn More',
                     },
                     {
                         click() {
                             shell.openExternal(
-                                'https://github.com/KingOfBansieon/Sleeping-Cat?tab=readme-ov-file#getting-started',
+                                'https://github.com/KingOfBansieon/sleeping-Cat-client?tab=readme-ov-file#getting-started',
                             );
                         },
                         label: 'Documentation',
@@ -434,7 +438,7 @@ export default class MenuBuilder {
                     {
                         click() {
                             shell.openExternal(
-                                'https://github.com/KingOfBansieon/Sleeping-Cat/discussions',
+                                'https://github.com/KingOfBansieon/sleeping-Cat-client/discussions',
                             );
                         },
                         label: 'Community Discussions',
@@ -442,7 +446,7 @@ export default class MenuBuilder {
                     {
                         click() {
                             shell.openExternal(
-                                'https://github.com/KingOfBansieon/Sleeping-Cat/issues',
+                                'https://github.com/KingOfBansieon/sleeping-Cat-client/issues',
                             );
                         },
                         label: 'Search Issues',

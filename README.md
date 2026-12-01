@@ -52,7 +52,7 @@ Fair warning: an AI wrote most of this code, so treat the internals with care. (
 Requirements: Node.js 22 or newer, pnpm 10 or newer, and the usual Electron build dependencies for your platform.
 
 ```bash
-git clone https://github.com/KingOfBansieon/Sleeping-Cat.git
+git clone https://github.com/KingOfBansieon/sleeping-Cat-client.git
 cd Sleeping-Cat
 pnpm install
 pnpm run dev          # development, hot reloaded renderer

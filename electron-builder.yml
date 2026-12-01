@@ -37,6 +37,6 @@ afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
 publish:
     provider: github
     owner: KingOfBansieon
-    repo: Sleeping-Cat
+    repo: sleeping-Cat-client
     channel: latest
     releaseType: draft

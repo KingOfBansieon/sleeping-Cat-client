@@ -631,7 +631,7 @@ const shouldDisableMediaFeatures =
     isLinux() || !enableMediaSession || playbackType !== PlayerType.WEB;
 
 const chromiumDisabledFeatures: string[] = [];
-// Fractional scaling on Wayland: https://github.com/KingOfBansieon/Sleeping-Cat/issues/1271#issuecomment-4063326712
+// Fractional scaling on Wayland: https://github.com/KingOfBansieon/sleeping-Cat-client/issues/1271#issuecomment-4063326712
 if (isLinux()) {
     chromiumDisabledFeatures.push('WaylandFractionalScaleV1');
 }
@@ -914,7 +914,7 @@ if (!singleInstance) {
 
             // Chromium 43 enforces Local Network Access: a request from the file:// renderer
             // to a private address needs this permission, which is denied without a handler,
-            // so a server on a LAN address cannot be reached at all (KingOfBansieon/Sleeping-Cat#2430).
+            // so a server on a LAN address cannot be reached at all (KingOfBansieon/sleeping-Cat-client#2430).
             const ALLOWED_PERMISSIONS = new Set([
                 'local-fonts',
                 'local-network',

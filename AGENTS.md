@@ -43,7 +43,7 @@ Conventional Commits + allowed scopes: read `docs/agents/commits.md` when writin
 
 ## Brand
 
-Client name is Sleeping Cat. Version lives only in `package.json` (`version`, currently `0.3.0`); `scripts/update-app-stream.mjs` copies it into `org.kingofbansieon.sleepingcat.metainfo.xml` during a Linux build, so never edit the metainfo version by hand.
+Client name is Sleeping Cat. Version lives only in `package.json` (`version`, currently `0.2.1`); `scripts/update-app-stream.mjs` copies it into `org.kingofbansieon.sleepingcat.metainfo.xml` during a Linux build, so never edit the metainfo version by hand.
 
 ### Palette
 

@@ -71,7 +71,6 @@ Grab the latest build from the [releases](https://github.com/KingOfBansieon/slee
 
 - **Linux**: `Sleeping-Cat-linux-x86_64.AppImage`
 
-> The AppImage ships its own runtime. If your distribution blocks FUSE, run it with `--appimage-extract-and-run`, or install `libfuse2`. `chmod +x` the file and start it from a terminal to see the log if anything goes wrong.
 
 ## Build from source
 

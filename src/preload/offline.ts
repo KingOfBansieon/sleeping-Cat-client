@@ -12,6 +12,10 @@ const list = (): Promise<OfflineItem[]> => ipcRenderer.invoke('offline-list');
 
 const status = (): Promise<OfflineStatus> => ipcRenderer.invoke('offline-status');
 
+const pause = (): Promise<boolean> => ipcRenderer.invoke('offline-pause');
+
+const resume = (): Promise<boolean> => ipcRenderer.invoke('offline-resume');
+
 const download = (requests: OfflineDownloadRequest[]): Promise<{ queued: number }> =>
     ipcRenderer.invoke('offline-download', requests);
 
@@ -47,7 +51,9 @@ export const offline = {
     list,
     onProgress,
     openFolder,
+    pause,
     pickFolder,
     remove,
+    resume,
     status,
 };

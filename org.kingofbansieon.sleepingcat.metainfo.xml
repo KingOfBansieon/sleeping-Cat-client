@@ -22,27 +22,27 @@
       <li>Synchronized and unsynchronized lyrics support</li>
     </ul>
   </description>
-  <developer id="org.jeffvli">
-    <name>jeffvli</name>
+  <developer id="org.kingofbansieon">
+    <name>KingOfBansieon</name>
   </developer>
   <launchable type="desktop-id">org.kingofbansieon.sleepingcat.desktop</launchable>
-  <url type="homepage">https://github.com/KingOfBansieon/Sleeping-Cat</url>
+  <url type="homepage">https://github.com/KingOfBansieon/sleeping-Cat-client</url>
   <screenshots>
     <screenshot type="default">
       <caption>The main menu</caption>
-      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_home.png</image>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/sleeping-Cat-client/main/media/preview_home.png</image>
     </screenshot>
     <screenshot>
       <caption>Browsing an album</caption>
-      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_album_detail.png</image>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/sleeping-Cat-client/main/media/preview_album_detail.png</image>
     </screenshot>
     <screenshot>
       <caption>Browsing an artist</caption>
-      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_album_artist_detail.png</image>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/sleeping-Cat-client/main/media/preview_album_artist_detail.png</image>
     </screenshot>
     <screenshot>
       <caption>Your offline downloads</caption>
-      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_downloads.png</image>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/sleeping-Cat-client/main/media/preview_downloads.png</image>
     </screenshot>
   </screenshots>
   <categories>

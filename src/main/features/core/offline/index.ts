@@ -69,6 +69,9 @@ const EXTENSION_MIME: Record<string, string> = {
 const queue: OfflineDownloadRequest[] = [];
 const running = new Map<string, AbortController>();
 
+/** While paused no new batches are started; running downloads finish. */
+let downloadPaused = false;
+
 let processing = false;
 
 const getRoot = (): string => {
@@ -445,6 +448,11 @@ const processQueue = async () => {
 
     try {
         while (queue.length > 0) {
+            if (downloadPaused) {
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                continue;
+            }
+
             const batch = queue.splice(0, MAX_CONCURRENT_DOWNLOADS);
             await Promise.all(batch.map((request) => downloadOne(request)));
         }
@@ -561,9 +569,23 @@ ipcMain.handle('offline-status', async () => {
         activeCount: running.size,
         count: items.length,
         folder: getRoot(),
+        paused: downloadPaused,
         queued: queue.length,
         size: items.reduce((sum, item) => sum + item.size, 0),
     };
+});
+
+ipcMain.handle('offline-pause', async () => {
+    downloadPaused = true;
+
+    return true;
+});
+
+ipcMain.handle('offline-resume', async () => {
+    downloadPaused = false;
+    void processQueue();
+
+    return true;
 });
 
 ipcMain.handle('offline-download', async (_event, requests: OfflineDownloadRequest[]) => {

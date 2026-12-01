@@ -1,4 +1,5 @@
 import { QueryFunctionContext, useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Suspense, useCallback, useMemo } from 'react';
 
 import { api } from '/@/renderer/api';
@@ -11,7 +12,12 @@ import {
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { offlineAlbumArtistList, offlinePage } from '/@/renderer/features/offline/offline-songs';
+import { markServerUnreachable } from '/@/renderer/features/offline/offline-cooldown';
+import {
+    offlineAlbumArtistList,
+    offlinePage,
+    sortOfflineArtists,
+} from '/@/renderer/features/offline/offline-songs';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
     AlbumArtist,
@@ -192,11 +198,16 @@ function useAlbumArtistListInfinite(
                     },
                 });
             } catch (error) {
+                if (isAxiosError(error) && !error.response) {
+                    markServerUnreachable();
+                }
+
                 if (!offlineFallback) {
                     throw error;
                 }
 
-                const items = offlinePage(offlineAlbumArtistList(), startIndex, itemLimit);
+                const sorted = sortOfflineArtists(offlineAlbumArtistList(), sortBy, sortOrder);
+                const items = offlinePage(sorted, startIndex, itemLimit);
 
                 return { items, startIndex, totalRecordCount: items.length };
             }

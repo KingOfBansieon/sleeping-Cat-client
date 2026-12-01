@@ -58,6 +58,7 @@ export interface OfflineStatus {
     activeCount: number;
     count: number;
     folder: string;
+    paused: boolean;
     queued: number;
     size: number;
 }

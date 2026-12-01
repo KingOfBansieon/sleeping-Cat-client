@@ -4,31 +4,60 @@
 
 # Sleeping Cat
 
-**Your own music library, everywhere. A modern self-hosted player for Navidrome and Jellyfin.**
+**Your own music library, everywhere. A modern self-hosted player for Navidrome, Jellyfin and OpenSubsonic servers.**
+
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
+[![Electron](https://img.shields.io/badge/electron-43-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Platform: Linux](https://img.shields.io/badge/platform-linux-FCC624?logo=linux&logoColor=black)](https://github.com/KingOfBansieon/sleeping-Cat-client/releases)
 
 </div>
 
 ---
 
-Sleeping Cat connects to your Navidrome or Jellyfin server and gives you a fast, keyboard friendly desktop client for it: browse your library, build playlists, follow lyrics and keep the music playing when the network is gone. It is a vibe coded continuation of [Feishin](https://github.com/jeffvli/feishin).
+Sleeping Cat connects to your own music server and gives you a fast, keyboard friendly desktop client for it: browse the library, build playlists, follow lyrics, and keep the music playing when the network is gone. It is a continuation of [Feishin](https://github.com/jeffvli/feishin), rebuilt around a full offline mode.
 
 ## Features
 
-| Library | Playback |
-| --- | --- |
-| Albums, tracks, artists and genres | MPV or web player backend |
-| Playlists and Navidrome smart playlists | Crossfade with selectable style and duration |
-| Radio stations | Synchronized and unsynchronized lyrics |
-| Full text search across the library | Scrobbling to your server and ListenBrainz |
+### Library
 
-| Downloads | Interface |
-| --- | --- |
-| Download albums, artists, tracks and playlists | 33 bundled themes plus custom themes |
-| Full offline library with covers, even when the server is unreachable | Round artist artwork, sticky headers, compact and expanded playerbar |
-| Download queue with live progress and storage overview | Light and dark palettes, translated into 39 languages |
+- Albums, album artists, artists, genres and playlists (including Navidrome smart playlists)
+- Internet radio stations
+- Full text search across the whole library
+- Favorites and ratings, synced with the server
 
-- **Offline first**: every download is indexed locally, so your library keeps working on a plane, a train or when your server is asleep.
-- **Server agnostic**: one client for servers that speak Navidrome or Jellyfin.
+### Playback
+
+- MPV backend (bundled or custom binary, EQ and audio filters) or web audio backend
+- Crossfade with selectable style and duration
+- Synchronized and unsynchronized lyrics, with translation providers
+- Scrobbling to your server and to ListenBrainz; listens are queued locally and submitted later when the network is back
+- MPRIS on Linux, DLNA renderers, Discord rich presence
+
+### Offline mode
+
+- Download albums, artists, tracks or whole playlists, artwork included
+- The full library keeps working without a server: home, library pages, album and artist detail pages, playlists and search all fall back to the local index
+- Downloads page with live queue (pause/resume/cancel), per-track progress and storage overview
+- Covers are stored next to the tracks and backfilled automatically when the server returns
+- When the server is unreachable the app switches to offline mode by itself and lands on the home page
+- ListenBrainz scrobbles from offline playback are stored encrypted on disk and retried until they go through
+
+### Remote control
+
+- Optional web remote on your LAN (configurable port, password protected, loopback-only without a password) to control playback from your phone
+
+### Interface
+
+- 33 bundled themes plus custom themes and custom CSS
+- Light and dark palettes, round artist artwork, sticky headers, compact and expanded playerbar
+- Butterchurn and AudioMotion visualizers
+- Translated into 39 languages
+
+### Security
+
+- Sandboxed renderer with context isolation, no Node in the page, strict CSP
+- Credentials and tokens stored encrypted in the OS keychain, never in plain text
+- Hardened builds: Electron fuses (no RunAsNode, asar integrity validation, cookie encryption), no production sourcemaps shipped
 
 ## Screenshots
 
@@ -38,12 +67,11 @@ Sleeping Cat connects to your Navidrome or Jellyfin server and gives you a fast,
 
 ## Installation
 
-Grab the build for your platform from the [latest release](https://github.com/KingOfBansieon/sleeping-Cat-client/releases):
+Grab the latest build from the [releases](https://github.com/KingOfBansieon/sleeping-Cat-client/releases) page:
 
-- **Linux**: `Sleeping-Cat-linux-x86_64.AppImage` 
-- **Windows**: maybe in the future
+- **Linux**: `Sleeping-Cat-linux-x86_64.AppImage`
 
-> The AppImage ships its own runtime. If your distribution blocks it, `chmod +x` the file and start it from a terminal to see the log.
+> The AppImage ships its own runtime. If your distribution blocks FUSE, run it with `--appimage-extract-and-run`, or install `libfuse2`. `chmod +x` the file and start it from a terminal to see the log if anything goes wrong.
 
 ## Build from source
 
@@ -52,19 +80,19 @@ Fair warning: an AI wrote most of this code, so treat the internals with care. (
 Requirements: Node.js 22 or newer, pnpm 10 or newer, and the usual Electron build dependencies for your platform.
 
 ```bash
-git clone https://github.com/KingOfBansieon/Sleeping-Cat.git
-cd Sleeping-Cat
+git clone https://github.com/KingOfBansieon/sleeping-Cat-client.git
+cd sleeping-Cat-client
 pnpm install
-pnpm run dev          # development, hot reloaded renderer
-pnpm run package:dev  # unpacked production build
-pnpm run package      # installable artifacts for the current platform
+pnpm run dev              # development, hot reloaded renderer
+pnpm run package:linux    # AppImage for Linux
+pnpm run package:dev      # unpacked production build
 ```
 
-Useful scripts: `pnpm run lint` (typecheck, ESLint, Stylelint), `pnpm run typecheck`, `pnpm run build`.
+Useful scripts: `pnpm run lint` (typecheck + ESLint + Stylelint), `pnpm run test` (unit tests), `pnpm run build` (electron + remote web build).
 
 ## Credits
 
-Sleeping Cat stands on the shoulders of [Feishin](https://github.com/jeffvli/feishin), [Sonixd](https://github.com/jeffvli/sonixd), [Navidrome](https://github.com/navidrome/navidrome).
+Sleeping Cat stands on the shoulders of [Feishin](https://github.com/jeffvli/feishin), [Sonixd](https://github.com/jeffvli/sonixd) and [Navidrome](https://github.com/navidrome/navidrome).
 
 ## License
 

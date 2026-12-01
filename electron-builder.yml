@@ -21,8 +21,6 @@ extraResources:
 linux:
     target:
         - AppImage
-        - deb
-        - tar.xz
     category: AudioVideo;Audio;Player
     icon: assets/icons/icon.png
     artifactName: Sleeping-Cat-${os}-${arch}.${ext}
@@ -37,6 +35,6 @@ afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
 publish:
     provider: github
     owner: KingOfBansieon
-    repo: Sleeping-Cat
+    repo: sleeping-Cat-client
     channel: latest
     releaseType: draft

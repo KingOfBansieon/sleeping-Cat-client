@@ -83,8 +83,11 @@ export const useServerAuthenticated = () => {
             if (isForcedOffline()) {
                 setReady(AuthState.INVALID);
 
+                // Offline the home page is the default: it shows the downloaded
+                // albums, artists and playlists, so there is no reason to land on
+                // the downloads page first.
                 if (!isOfflineRoute() && hasOfflineDownloads()) {
-                    navigateRef.current(AppRoute.OFFLINE, { replace: true });
+                    navigateRef.current(AppRoute.HOME, { replace: true });
                 }
 
                 return;
@@ -337,8 +340,9 @@ export const useServerAuthenticated = () => {
                     // Don't clear credentials on network failure - preserve them for when network returns
                     setReady(AuthState.INVALID);
 
-                    // With downloads on disk the user can keep listening, so stay on
-                    // the downloads page instead of stranding them on the error screen.
+                    // With downloads on disk the user can keep listening, so go to
+                    // the home page (which works offline) instead of stranding them
+                    // on the error screen.
                     if (hasOfflineDownloads()) {
                         logger.info('Server unreachable, staying offline', {
                             action: 'network_error_offline_redirect',
@@ -346,7 +350,7 @@ export const useServerAuthenticated = () => {
                         });
 
                         if (!isOfflineRoute()) {
-                            navigateRef.current(AppRoute.OFFLINE, { replace: true });
+                            navigateRef.current(AppRoute.HOME, { replace: true });
                         }
 
                         return;

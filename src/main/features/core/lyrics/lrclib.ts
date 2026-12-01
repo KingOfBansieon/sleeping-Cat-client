@@ -100,7 +100,8 @@ export async function query(
     try {
         result = await axios.get<LrcLibTrackResponse>(FETCH_URL, {
             headers: {
-                'User-Agent': 'LRCGET v0.2.0 (https://github.com/KingOfBansieon/Sleeping-Cat)',
+                'User-Agent':
+                    'LRCGET v0.2.0 (https://github.com/KingOfBansieon/sleeping-Cat-client)',
             },
             params: {
                 album_name: params.album,

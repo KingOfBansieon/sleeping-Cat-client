@@ -1,4 +1,5 @@
 import { QueryFunctionContext, useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Suspense, useCallback, useMemo } from 'react';
 
 import { api } from '/@/renderer/api';
@@ -11,7 +12,12 @@ import {
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { offlineAlbumList, offlinePage } from '/@/renderer/features/offline/offline-songs';
+import { markServerUnreachable } from '/@/renderer/features/offline/offline-cooldown';
+import {
+    offlineAlbumList,
+    offlinePage,
+    sortOfflineAlbums,
+} from '/@/renderer/features/offline/offline-songs';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
     Album,
@@ -179,14 +185,22 @@ function useAlbumListInfinite(
                     },
                 });
             } catch (error) {
+                if (isAxiosError(error) && !error.response) {
+                    markServerUnreachable();
+                }
+
                 if (!offlineFallback) {
                     throw error;
                 }
 
                 const startIndex = Number(pageParam);
-                const items = offlinePage(offlineAlbumList(), startIndex, itemLimit);
+                // Sort (and for RANDOM shuffle) the offline list the same way the
+                // server would, so the home carousels differ from each other and
+                // "explore" is actually random instead of always A-Z.
+                const sorted = sortOfflineAlbums(offlineAlbumList(), sortBy, sortOrder);
+                const items = offlinePage(sorted, startIndex, itemLimit);
 
-                return { items, startIndex, totalRecordCount: items.length };
+                return { items, startIndex, totalRecordCount: sorted.length };
             }
         },
         queryKey: overrideQueryKey || defaultQueryKey,

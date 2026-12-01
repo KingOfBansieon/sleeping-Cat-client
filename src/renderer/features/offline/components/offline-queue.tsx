@@ -27,6 +27,8 @@ const isPending = (status: string) => status === 'downloading' || status === 'qu
 export const OfflineQueueIndicator = memo(() => {
     const { t } = useTranslation();
     const doneCount = useOfflineStore((state) => Object.keys(state.items).length);
+    const paused = useOfflineStore((state) => state.status?.paused ?? false);
+    const actions = useOfflineStore((state) => state.actions);
     const pendingCount = useOfflineStore((state) => {
         let count = 0;
 
@@ -54,8 +56,18 @@ export const OfflineQueueIndicator = memo(() => {
                 value={Math.round((doneCount / totalCount) * 100)}
             />
             <Text isMuted size="xs">
-                {t('offline.progressValue', { done: doneCount, total: totalCount })}
+                {paused
+                    ? t('offline.paused')
+                    : t('offline.progressValue', { done: doneCount, total: totalCount })}
             </Text>
+            <ActionIcon
+                aria-label={paused ? t('offline.resume') : t('offline.pause')}
+                icon={paused ? 'mediaPlay' : 'mediaPause'}
+                onClick={() => void (paused ? actions.resume() : actions.pause())}
+                size="md"
+                tooltip={{ label: paused ? t('offline.resume') : t('offline.pause'), openDelay: 0 }}
+                variant="subtle"
+            />
         </Group>
     );
 });

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.0] - 2026-11-30
+## [Unreleased]
 
 ### Changed
 
@@ -21,7 +21,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The bundled usage analytics, its settings section and the CSP exception for its host
 - Windows and web build targets, the alpha and beta release channels, the winget publisher, the stale bot, the macOS entitlements, the leftover Docker nginx config and the Feishin branded assets
 
-## [0.2.2] - 2026-11-30
 
 ### Added
 

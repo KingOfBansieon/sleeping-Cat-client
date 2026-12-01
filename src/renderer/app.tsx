@@ -173,14 +173,15 @@ const OfflineEffect = () => {
         }
 
         // While the server is reachable the switch has no visible effect, so show
-        // the downloaded library right away instead of a page that needs the server.
+        // the downloaded library on the home page right away (home works offline);
+        // only an explicit visit to downloads/settings is left alone.
         const { hash } = window.location;
 
         if (hash.startsWith(AppRoute.OFFLINE) || hash.startsWith(AppRoute.SETTINGS)) {
             return;
         }
 
-        window.location.hash = AppRoute.OFFLINE;
+        window.location.hash = AppRoute.HOME;
     }, [offlineMode]);
 
     return null;

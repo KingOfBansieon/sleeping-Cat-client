@@ -152,8 +152,15 @@ const OfflineRoute = () => {
         }
 
         coverBackfill.current = true;
-        void actions.fetchCovers(missing);
-    }, [actions, sorted]);
+        void actions.fetchCovers(missing).then((updated) => {
+            if (updated > 0) {
+                toast.show({
+                    message: t('offline.coversBackfilled', { count: updated }),
+                    title: t('offline.title'),
+                });
+            }
+        });
+    }, [actions, sorted, t]);
 
     const playItems = useCallback(
         (group: typeof sorted, playType: Play = Play.NOW) => {

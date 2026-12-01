@@ -1,5 +1,5 @@
 import isElectron from 'is-electron';
-import { createElement, useCallback, useRef } from 'react';
+import { createElement, useCallback, useEffect, useRef } from 'react';
 
 import { ListenBrainzListen, submitListen } from './listenbrainz-api';
 
@@ -73,6 +73,35 @@ const useListenBrainz = () => {
     const lastPositionSecRef = useRef(0);
     const playerStatusRef = useRef(playerStatus);
     playerStatusRef.current = playerStatus;
+
+    // Listens recorded while offline (or with the server down) sit in the main
+    // process' on-disk queue. Flush it as soon as connectivity is back - or on
+    // the first mount, in case the app started offline and is online by now -
+    // so nothing waits for the 60 s retry timer.
+    useEffect(() => {
+        if (!isElectron() || !window.api?.listenbrainz) {
+            return;
+        }
+
+        const flushQueue = () => {
+            void window.api.listenbrainz.flush().catch(() => undefined);
+        };
+
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                flushQueue();
+            }
+        };
+
+        window.addEventListener('online', flushQueue);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        flushQueue();
+
+        return () => {
+            window.removeEventListener('online', flushQueue);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
+    }, []);
 
     const send = useCallback(
         (song: QueueSong, listenType: 'playing_now' | 'single', listenedAt?: number) => {

@@ -9,6 +9,18 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 
 import { readFilesMetadataBatch, readLocalImageFile, writeFilesTags } from './taglib-service';
 
+import {
+    assertFileWithExtension,
+    AUDIO_FILE_EXTENSIONS,
+    IMAGE_FILE_EXTENSIONS,
+} from '/@/main/utils/paths';
+
+// The renderer supplies the paths; without an extension allowlist the IPC bridge
+// could read or rewrite any file the user can access (e.g. ~/.ssh/*). Only
+// audio files may be tagged and only image files may be read as artwork.
+const assertAudioFilePaths = (filePaths: string[]): string[] =>
+    filePaths.map((filePath) => assertFileWithExtension(filePath, AUDIO_FILE_EXTENSIONS));
+
 const sendBatchProgress = (event: IpcMainInvokeEvent, processed: number, total: number) => {
     event.sender.send('batch-progress', { processed, total });
 };
@@ -29,7 +41,7 @@ ipcMain.handle(
 
         try {
             const result = await readFilesMetadataBatch(
-                filePaths,
+                assertAudioFilePaths(filePaths),
                 (processed, total) => sendBatchProgress(event, processed, total),
                 signal,
             );
@@ -85,7 +97,7 @@ ipcMain.handle(
     ): Promise<WriteSongTagsBatchResult> => {
         try {
             const result = await writeFilesTags(
-                filePaths,
+                assertAudioFilePaths(filePaths),
                 edits,
                 removed,
                 artworkOp,
@@ -108,7 +120,9 @@ ipcMain.handle(
 
 ipcMain.handle('read-local-image', async (_event, filePath: string) => {
     try {
-        const { data, mimeType } = await readLocalImageFile(filePath);
+        const { data, mimeType } = await readLocalImageFile(
+            assertFileWithExtension(filePath, IMAGE_FILE_EXTENSIONS),
+        );
         return { data, mimeType, success: true };
     } catch (err) {
         return { error: String(err), success: false };

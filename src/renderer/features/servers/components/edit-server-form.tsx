@@ -7,6 +7,7 @@ import i18n from '/@/i18n/i18n';
 import { api } from '/@/renderer/api';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { getServerById, useAuthStoreActions } from '/@/renderer/store';
+import { isSafeHttpUrl } from '/@/renderer/utils/normalize-server-url';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -70,6 +71,12 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
 
     const handleSubmit = form.onSubmit(async (values) => {
         try {
+            if (!isSafeHttpUrl(values.url)) {
+                return toast.error({
+                    message: t('error.invalidServer'),
+                });
+            }
+
             setIsLoading(true);
 
             // Check if we can skip authentication

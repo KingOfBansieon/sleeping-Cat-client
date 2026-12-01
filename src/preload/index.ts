@@ -40,9 +40,9 @@ const api = {
 
 export type PreloadApi = typeof api;
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
+// Use `contextBridge` APIs to expose Electron APIs to the renderer. contextIsolation
+// is a hard requirement: without it the whole API would be reachable from any script
+// running in the page, so refuse to start instead of falling back to window.api.
 if (process.contextIsolated) {
     try {
         contextBridge.exposeInMainWorld('api', api);
@@ -50,6 +50,5 @@ if (process.contextIsolated) {
         console.error(error);
     }
 } else {
-    // @ts-ignore (define in dts)
-    window.api = api;
+    throw new Error('contextIsolation must be enabled for the preload API');
 }

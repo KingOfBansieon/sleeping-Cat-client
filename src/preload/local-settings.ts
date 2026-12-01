@@ -53,7 +53,8 @@ const secretSet = async (key: string, value: string): Promise<boolean> => {
 };
 
 const setZoomFactor = (zoomFactor: number) => {
-    webFrame.setZoomFactor(zoomFactor / 100);
+    const clamped = Math.min(500, Math.max(25, Number(zoomFactor) || 100));
+    webFrame.setZoomFactor(clamped / 100);
 };
 
 const fontError = (cb: (file: string) => void) => {
@@ -112,9 +113,9 @@ export const localSettings = {
     passwordGet,
     passwordRemove,
     passwordSet,
+    restart,
     secretGet,
     secretSet,
-    restart,
     set,
     setSync,
     setZoomFactor,

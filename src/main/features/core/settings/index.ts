@@ -130,11 +130,25 @@ export const store = new Store<any>({
     },
 });
 
+// Keys the generic settings channel must never touch: the server password map
+// and the safeStorage-encrypted secrets have dedicated IPC handlers below.
+const isProtectedSettingsKey = (property: string) =>
+    property === 'server' || property.startsWith('secret_');
+
 ipcMain.handle('settings-get', (_event, data: { property: string }) => {
+    if (isProtectedSettingsKey(data.property)) {
+        return undefined;
+    }
+
     return store.get(`${data.property}`);
 });
 
 ipcMain.on('settings-set', (__event, data: { property: string; value: any }) => {
+    if (isProtectedSettingsKey(data.property)) {
+        log.warn('Blocked settings-set on protected key', { property: data.property });
+        return;
+    }
+
     if (data.value === undefined) {
         store.delete(data.property);
     } else {
@@ -143,6 +157,11 @@ ipcMain.on('settings-set', (__event, data: { property: string; value: any }) => 
 });
 
 ipcMain.handle('settings-set-sync', (__event, data: { property: string; value: any }) => {
+    if (isProtectedSettingsKey(data.property)) {
+        log.warn('Blocked settings-set-sync on protected key', { property: data.property });
+        return;
+    }
+
     if (data.value === null) {
         store.delete(data.property);
     } else {
@@ -198,8 +217,16 @@ ipcMain.handle('password-set', (_event, password: string, server: string) => {
 // renderer's localStorage.
 const SECRET_KEY_PATTERN = /^[a-z0-9_-]{1,64}$/i;
 
+// Only these secrets may be read back into the renderer (it hydrates its
+// settings store from them on startup). Everything else stays main-side.
+const READABLE_SECRET_KEYS = new Set(['listenbrainzToken', 'remotePassword']);
+
 ipcMain.handle('secret-get', (_event, key: string): null | string => {
-    if (!SECRET_KEY_PATTERN.test(key) || !safeStorage.isEncryptionAvailable()) {
+    if (
+        !SECRET_KEY_PATTERN.test(key) ||
+        !READABLE_SECRET_KEYS.has(key) ||
+        !safeStorage.isEncryptionAvailable()
+    ) {
         return null;
     }
 
@@ -232,10 +259,17 @@ ipcMain.on('theme-set', (_event, theme: TitleTheme) => {
 });
 
 ipcMain.handle('open-file-selector', async (_event, options: OpenDialogOptions) => {
-    const result = await dialog.showOpenDialog({
-        ...options,
+    // The renderer supplies the options, so only a fixed safe subset is honored:
+    // no defaultPath (could point anywhere / phish), no caller-controlled properties.
+    const safeOptions: OpenDialogOptions = {
+        buttonLabel: typeof options?.buttonLabel === 'string' ? options.buttonLabel : undefined,
+        filters: Array.isArray(options?.filters) ? options.filters : undefined,
+        message: typeof options?.message === 'string' ? options.message : undefined,
         properties: ['openFile'],
-    });
+        title: typeof options?.title === 'string' ? options.title : undefined,
+    };
+
+    const result = await dialog.showOpenDialog(safeOptions);
 
     return result.filePaths[0] || null;
 });

@@ -6,11 +6,9 @@ const initialize = (data: { extraParameters?: string[]; properties?: Record<stri
     return ipcRenderer.invoke('player-initialize', data);
 };
 
-const restart = (data: {
-    binaryPath?: string;
-    extraParameters?: string[];
-    properties?: Record<string, any>;
-}) => {
+// Note: no binaryPath here on purpose - the mpv binary may only be chosen via
+// the mpv_path setting in the main process, never via an IPC argument.
+const restart = (data: { extraParameters?: string[]; properties?: Record<string, any> }) => {
     return ipcRenderer.invoke('player-restart', data);
 };
 

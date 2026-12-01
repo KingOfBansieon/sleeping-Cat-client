@@ -3,20 +3,16 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" />
+    <!-- Keep in sync with REMOTE_CSP in src/shared/constants/csp.ts, which the remote
+         server also sends as a response header. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; media-src 'self' blob: data:; connect-src 'self' ws: wss: http: https:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <title>Sleeping Cat Remote</title>
     <link rel="manifest" href="manifest.json">
-    <script>
-        if ('serviceWorker' in navigator) {
-            const version = encodeURIComponent("<%= version %>");
-            const prod = encodeURIComponent("<%= prod %>");
-            navigator.serviceWorker.register(`/worker.js?version=${version}&prod=${prod}`);
-        }
-    </script>
+    <script defer="defer" src="./sw-register.js"></script>
     <link rel="icon" href="./favicon.ico">
     <script defer="defer" src="./remote.js"></script>
     <script defer="defer" src="./worker.js"></script>

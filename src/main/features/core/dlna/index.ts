@@ -491,9 +491,23 @@ async function ensureEventServer(): Promise<void> {
             res.end();
             return;
         }
+        // Cap the NOTIFY body so a LAN peer cannot exhaust memory with an
+        // unbounded request.
+        const MAX_NOTIFY_BYTES = 1024 * 1024;
         let body = '';
-        req.on('data', (chunk) => (body += chunk.toString()));
+        let oversized = false;
+        req.on('data', (chunk) => {
+            if (oversized) return;
+            body += chunk.toString();
+            if (body.length > MAX_NOTIFY_BYTES) {
+                oversized = true;
+                body = '';
+                res.writeHead(413);
+                res.end();
+            }
+        });
         req.on('end', () => {
+            if (oversized) return;
             res.writeHead(200);
             res.end();
             if (req.url === '/topology') handleTopologyNotify(body);
@@ -2229,9 +2243,13 @@ ipcMain.handle(
                 }
             }
             dlnaLog(`Transcode started for speed: ${data.speed}`);
+            // Only plain media protocols: no concat:/lavfi:/crypto: style inputs
+            // that could read arbitrary files or URLs.
             const ffmpeg = spawn('ffmpeg', [
                 '-loglevel',
                 'error',
+                '-protocol_whitelist',
+                'http,https,tcp,pipe,file',
                 '-i',
                 data.url,
                 '-vn',

@@ -169,7 +169,7 @@ export const MpvSettings = memo(() => {
                     <Text size="sm">
                         <a
                             href="https://mpv.io/manual/stable/#audio"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             target="_blank"
                         >
                             https://mpv.io/manual/stable/#audio

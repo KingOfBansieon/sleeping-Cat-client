@@ -1026,6 +1026,7 @@ const GeneralSettings = () => {
                         href="https://audiomotion.dev/#/?id=constructor-specific-options"
                         icon="externalLink"
                         iconProps={{ color: 'info' }}
+                        rel="noopener noreferrer"
                         size="xs"
                         target="_blank"
                         variant="transparent"
@@ -1403,6 +1404,7 @@ const CustomGradientsManager = () => {
                         href="https://audiomotion.dev/#/?id=registergradient-name-options-"
                         icon="externalLink"
                         iconProps={{ color: 'info' }}
+                        rel="noopener noreferrer"
                         size="xs"
                         target="_blank"
                         variant="transparent"

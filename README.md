@@ -69,7 +69,7 @@ Sleeping Cat connects to your own music server and gives you a fast, keyboard fr
 
 Grab the latest build from the [releases](https://github.com/KingOfBansieon/sleeping-Cat-client/releases) page:
 
-- **Linux**: `Sleeping-Cat-linux-x86_64.AppImage`, `.deb` or `.tar.xz`
+- **Linux**: `Sleeping-Cat-linux-x86_64.AppImage`
 
 > The AppImage ships its own runtime. If your distribution blocks FUSE, run it with `--appimage-extract-and-run`, or install `libfuse2`. `chmod +x` the file and start it from a terminal to see the log if anything goes wrong.
 
@@ -84,7 +84,7 @@ git clone https://github.com/KingOfBansieon/sleeping-Cat-client.git
 cd sleeping-Cat-client
 pnpm install
 pnpm run dev              # development, hot reloaded renderer
-pnpm run package:linux    # AppImage + deb + tar.xz for Linux
+pnpm run package:linux    # AppImage for Linux
 pnpm run package:dev      # unpacked production build
 ```
 

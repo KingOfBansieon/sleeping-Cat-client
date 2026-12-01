@@ -5,6 +5,7 @@ import { useOfflineStore } from '/@/renderer/features/offline/offline-store';
 import {
     Album,
     AlbumArtist,
+    AlbumArtistListSort,
     AlbumListResponse,
     AlbumListSort,
     LibraryItem,
@@ -345,6 +346,7 @@ interface OfflineLists {
     albums: Album[];
     albumsShuffled: Album[];
     artists: AlbumArtist[];
+    artistsShuffled: AlbumArtist[];
     byAlbumId: Map<string, OfflineItem[]>;
     byArtist: Map<string, OfflineItem[]>;
     items: Record<string, OfflineItem>;
@@ -386,11 +388,13 @@ const offlineLists = (): OfflineLists => {
     }
 
     const albums = groupOfflineItemsByAlbum(sorted).map((group) => offlineAlbumFromItems(group));
+    const artists = groupOfflineItemsByArtist(sorted).map((group) => offlineArtistFromItems(group));
 
     listCache = {
         albums,
         albumsShuffled: shuffleAlbums(albums),
-        artists: groupOfflineItemsByArtist(sorted).map((group) => offlineArtistFromItems(group)),
+        artists,
+        artistsShuffled: shuffleAlbums(artists),
         byAlbumId,
         byArtist,
         items,
@@ -435,8 +439,8 @@ export const sortOfflineAlbums = (
 };
 
 /** Fisher-Yates shuffle, computed once per offline index generation. */
-const shuffleAlbums = (albums: Album[]): Album[] => {
-    const copy = [...albums];
+const shuffleAlbums = <T>(items: T[]): T[] => {
+    const copy = [...items];
 
     for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -447,6 +451,25 @@ const shuffleAlbums = (albums: Album[]): Album[] => {
 };
 
 export const offlineAlbumArtistList = (): AlbumArtist[] => offlineLists().artists;
+
+/**
+ * Same as sortOfflineAlbums but for artists: RANDOM shuffles (stable per index
+ * generation), everything else sorts by name - offline artists have no play
+ * counts or release data beyond the album covers.
+ */
+export const sortOfflineArtists = (
+    artists: AlbumArtist[],
+    sortBy: AlbumArtistListSort,
+    sortOrder: SortOrder,
+): AlbumArtist[] => {
+    if (sortBy === AlbumArtistListSort.RANDOM) {
+        return offlineLists().artistsShuffled;
+    }
+
+    const dir = sortOrder === SortOrder.DESC ? -1 : 1;
+
+    return [...artists].sort((a, b) => dir * a.name.localeCompare(b.name));
+};
 
 export const offlineSongList = (): Song[] => offlineLists().songs;
 

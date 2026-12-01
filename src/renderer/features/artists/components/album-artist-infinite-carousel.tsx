@@ -11,7 +11,11 @@ import {
 import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item-card';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { offlineAlbumArtistList, offlinePage } from '/@/renderer/features/offline/offline-songs';
+import {
+    offlineAlbumArtistList,
+    offlinePage,
+    sortOfflineArtists,
+} from '/@/renderer/features/offline/offline-songs';
 import { useCurrentServerId } from '/@/renderer/store';
 import {
     AlbumArtist,
@@ -196,7 +200,8 @@ function useAlbumArtistListInfinite(
                     throw error;
                 }
 
-                const items = offlinePage(offlineAlbumArtistList(), startIndex, itemLimit);
+                const sorted = sortOfflineArtists(offlineAlbumArtistList(), sortBy, sortOrder);
+                const items = offlinePage(sorted, startIndex, itemLimit);
 
                 return { items, startIndex, totalRecordCount: items.length };
             }

@@ -38,7 +38,7 @@ Sleeping Cat connects to your Navidrome or Jellyfin server and gives you a fast,
 
 ## Installation
 
-Grab the build for your platform from the [latest release](https://github.com/KingOfBansieon/Sleeping-Cat/releases/latest):
+Grab the build for your platform from the [latest release](https://github.com/KingOfBansieon/sleeping-Cat-client/releases):
 
 - **Linux**: `Sleeping-Cat-linux-x86_64.AppImage` 
 - **Windows**: maybe in the future

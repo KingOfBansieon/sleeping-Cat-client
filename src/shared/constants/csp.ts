@@ -14,7 +14,10 @@ const RENDERER_CSP_SHARED =
     "img-src 'self' feishin: data: blob: http: https:; " +
     "media-src 'self' feishin: data: blob: http: https:; " +
     "font-src 'self' feishin: data:; " +
-    "connect-src 'self' http: https: ws: wss: blob:; " +
+    // feishin: must be in connect-src too: covers and peaks are fetched via
+    // fetch() (see use-native-image) and turned into blob: object URLs, and that
+    // fetch is governed by connect-src, not img-src.
+    "connect-src 'self' feishin: http: https: ws: wss: blob:; " +
     "worker-src 'self' blob:; " +
     "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; " +
     "default-src 'self'";

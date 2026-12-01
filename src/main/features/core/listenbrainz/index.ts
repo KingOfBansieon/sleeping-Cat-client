@@ -66,7 +66,7 @@ const assertAllowedInstance = (instanceUrl?: string) => {
         return base;
     }
 
-    const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(
+    const loopback = ['127.0.0.1', '::1', '[::1]', 'localhost'].includes(
         parsed.hostname.toLowerCase(),
     );
 
@@ -93,7 +93,9 @@ const load = async (): Promise<QueueEntry[]> => {
         const raw = await fsPromises.readFile(queuePath(), 'utf8');
         const payload = raw.startsWith(ENCRYPTED_PREFIX)
             ? safeStorage.isEncryptionAvailable()
-                ? safeStorage.decryptString(Buffer.from(raw.slice(ENCRYPTED_PREFIX.length), 'base64'))
+                ? safeStorage.decryptString(
+                      Buffer.from(raw.slice(ENCRYPTED_PREFIX.length), 'base64'),
+                  )
                 : ''
             : raw;
         const parsed = JSON.parse(payload) as { entries?: QueueEntry[] };

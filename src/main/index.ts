@@ -39,12 +39,12 @@ import {
     DEFAULT_WINDOW_BOUNDS,
     resolveWindowBounds,
 } from '/@/main/utils/window-bounds';
+import { RENDERER_CSP_DEV } from '/@/shared/constants/csp';
 import { PlayerRepeat, PlayerStatus, PlayerType, TitleTheme } from '/@/shared/types/types';
 
 protocol.registerSchemesAsPrivileged([
     {
         privileges: {
-            bypassCSP: true,
             corsEnabled: true,
             // Downloads are streamed to the audio element over this scheme, which
             // needs the media privileges on top of the font one.
@@ -378,7 +378,7 @@ async function createWindow(first = true): Promise<void> {
             allowRunningInsecureContent: !!store.get('ignore_ssl'),
             backgroundThrottling: false,
             contextIsolation: true,
-            devTools: true,
+            devTools: isDevelopment,
             nodeIntegration: false,
             preload: join(__dirname, '../preload/index.js'),
             sandbox: true,
@@ -391,13 +391,15 @@ async function createWindow(first = true): Promise<void> {
         ...windowBounds,
     });
 
-    electronLocalShortcut.register(mainWindow, 'Ctrl+Shift+I', () => {
-        mainWindow?.webContents.openDevTools();
-    });
+    if (isDevelopment) {
+        electronLocalShortcut.register(mainWindow, 'Ctrl+Shift+I', () => {
+            mainWindow?.webContents.openDevTools();
+        });
 
-    ipcMain.on('window-dev-tools', () => {
-        mainWindow?.webContents.openDevTools();
-    });
+        ipcMain.on('window-dev-tools', () => {
+            mainWindow?.webContents.openDevTools();
+        });
+    }
 
     ipcMain.on('window-maximize', () => {
         mainWindow?.maximize();
@@ -551,6 +553,26 @@ async function createWindow(first = true): Promise<void> {
     menuBuilder = new MenuBuilder(mainWindow, showMainWindow);
     rebuildMainMenu();
 
+    // Only our own renderer may ever load in this window. Blocking in-page
+    // navigation matters because the preload exposes window.api on whatever
+    // page the window shows - a navigation to a foreign page must not gain
+    // that API. Webviews are denied entirely.
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+        const devUrl = process.env['ELECTRON_RENDERER_URL'];
+        const allowed =
+            url.startsWith('file://') ||
+            url === 'about:blank' ||
+            (is.dev && !!devUrl && url.startsWith(devUrl));
+
+        if (!allowed) {
+            log.warn('Blocked navigation to untrusted URL', { url });
+            event.preventDefault();
+        }
+    });
+    mainWindow.webContents.on('will-attach-webview', (event) => {
+        event.preventDefault();
+    });
+
     // Open URLs in the user's browser
     mainWindow.webContents.setWindowOpenHandler((edata) => {
         if (validateUrl(edata.url)) {
@@ -589,13 +611,6 @@ async function createWindow(first = true): Promise<void> {
 
     const theme = store.get('theme') as TitleTheme | undefined;
     nativeTheme.themeSource = theme || 'dark';
-
-    mainWindow.webContents.setWindowOpenHandler((details) => {
-        if (validateUrl(details.url)) {
-            shell.openExternal(details.url);
-        }
-        return { action: 'deny' };
-    });
 
     // HMR for renderer base on electron-vite cli.
     // Load the remote URL for development or the local html file for production.
@@ -906,22 +921,34 @@ if (!singleInstance) {
                 'local-network-access',
                 'loopback-network',
             ]);
-            session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
-                ALLOWED_PERMISSIONS.has(permission),
+            // Permissions are only granted to the main window's own webContents, never
+            // to a foreign page that might end up loaded there.
+            const isMainWindowContents = (wc: Electron.WebContents | null) =>
+                !!wc && wc === mainWindow?.webContents;
+            session.defaultSession.setPermissionCheckHandler(
+                (wc, permission) => isMainWindowContents(wc) && ALLOWED_PERMISSIONS.has(permission),
             );
-            session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) =>
-                callback(ALLOWED_PERMISSIONS.has(permission)),
+            session.defaultSession.setPermissionRequestHandler((wc, permission, callback) =>
+                callback(isMainWindowContents(wc) && ALLOWED_PERMISSIONS.has(permission)),
             );
 
+            // In production the renderer is loaded via file:// and gets its CSP from the
+            // <meta> tag in index.html (onHeadersReceived never fires for file://). In
+            // development the page is served over http and needs this header instead.
             session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-                callback({
-                    responseHeaders: {
-                        ...details.responseHeaders,
-                        'Content-Security-Policy': [
-                            "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' feishin: http: https: data: blob:; img-src 'self' feishin: http: https: data: blob:; connect-src 'self' http: https: ws: wss:; default-src 'self';",
-                        ],
-                    },
-                });
+                const devUrl = process.env['ELECTRON_RENDERER_URL'];
+
+                if (isDevelopment && devUrl && details.url.startsWith(devUrl)) {
+                    callback({
+                        responseHeaders: {
+                            ...details.responseHeaders,
+                            'Content-Security-Policy': [RENDERER_CSP_DEV],
+                        },
+                    });
+                    return;
+                }
+
+                callback({ responseHeaders: details.responseHeaders });
             });
 
             createWindow();

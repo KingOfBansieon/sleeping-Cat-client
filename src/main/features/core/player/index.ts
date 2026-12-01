@@ -1,7 +1,8 @@
 import { app, ipcMain, powerMonitor } from 'electron';
-import { access, rm } from 'fs/promises';
+import { access, mkdir, rm } from 'fs/promises';
 import uniq from 'lodash/uniq';
 import MpvAPI from 'node-mpv';
+import path from 'node:path';
 import { pid } from 'node:process';
 import process from 'process';
 
@@ -28,7 +29,12 @@ let mpvInstance: MpvAPI | null = null;
 // alongside the one being started.
 let mpvCreatePromise: null | Promise<MpvAPI> = null;
 let currentPlayerData: null | PlayerData = null;
-const socketPath = isWindows() ? `\\\\.\\pipe\\mpvserver-${pid}` : `/tmp/node-mpv-${pid}.sock`;
+// The IPC socket must not live in a world-writable directory like /tmp, where a
+// local user could pre-create/symlink the path and hijack the player channel.
+const mpvSocketDir = path.join(app.getPath('userData'), 'mpv');
+const socketPath = isWindows()
+    ? `\\\\.\\pipe\\mpvserver-${pid}`
+    : path.join(mpvSocketDir, `node-mpv-${pid}.sock`);
 
 // While quitting/restarting mpv, playlist-pos goes to -1 and node-mpv emits stopped/paused/
 // resumed. Those look identical to a real track end and must not reach the renderer — otherwise
@@ -124,11 +130,10 @@ const DEFAULT_MPV_PARAMETERS = (extraParameters?: string[]) => {
     return parameters;
 };
 
-const resolveMpvBinaryPath = async (binaryPath?: string) => {
-    if (binaryPath) {
-        return binaryPath;
-    }
-
+// The binary may only come from the user's own setting (mpv_path in the store),
+// never from an IPC argument - a renderer-controlled path would be arbitrary
+// command execution.
+const resolveMpvBinaryPath = async () => {
     if (MPV_BINARY_PATH) {
         return MPV_BINARY_PATH;
     }
@@ -149,21 +154,57 @@ const resolveMpvBinaryPath = async (binaryPath?: string) => {
     return undefined;
 };
 
+// Extra parameters come from a user-editable setting, so anything that can
+// execute code or write files inside mpv is stripped: scripts, config loading,
+// stream recording, screenshots, watch-later state and raw dumps.
+const BLOCKED_MPV_PARAMETER =
+    /^-{1,2}(script|load-scripts|config|include|lua|js|stream-record|screenshot|watch-later|dump|input-conf|wid)\b/i;
+
+const sanitizeExtraParameters = (params: string[]) =>
+    params.filter((param) => !BLOCKED_MPV_PARAMETER.test(param));
+
+// mpv properties settable over IPC are limited to playback state; properties
+// that write files (stream-record, screenshot-*, watch-later-*, dump-*) are
+// rejected.
+const BLOCKED_MPV_PROPERTY = /^(stream-record|screenshot|watch-later|dump|load-scripts|script)/i;
+
+const sanitizeProperties = (properties?: Record<string, any>) =>
+    Object.fromEntries(
+        Object.entries(properties ?? {}).filter(([key]) => !BLOCKED_MPV_PROPERTY.test(key)),
+    );
+
+// Only stream URLs the renderer is allowed to hand to mpv: server streams and
+// the privileged offline scheme. file:// and friends stay out.
+const assertPlayableUrl = (url?: string) => {
+    if (!url) return url;
+
+    const parsed = new URL(url);
+
+    if (!['feishin:', 'http:', 'https:'].includes(parsed.protocol)) {
+        throw new Error(`Unsupported stream protocol: ${parsed.protocol}`);
+    }
+
+    return url;
+};
+
 const createMpv = async (data: {
-    binaryPath?: string;
     extraParameters?: string[];
     properties?: Record<string, any>;
 }): Promise<MpvAPI> => {
-    const { binaryPath, extraParameters, properties } = data;
-    const resolvedBinaryPath = await resolveMpvBinaryPath(binaryPath);
-    const normalizedExtraParameters = (extraParameters ?? [])
-        .map((param) => param.trim())
-        .filter((param) => param.length > 0);
+    const { extraParameters, properties } = data;
+    const resolvedBinaryPath = await resolveMpvBinaryPath();
+    const normalizedExtraParameters = sanitizeExtraParameters(
+        (extraParameters ?? []).map((param) => param.trim()).filter((param) => param.length > 0),
+    );
 
     const params = uniq([
         ...DEFAULT_MPV_PARAMETERS(normalizedExtraParameters),
         ...normalizedExtraParameters,
     ]);
+
+    if (!isWindows()) {
+        await mkdir(mpvSocketDir, { mode: 0o700, recursive: true }).catch(() => undefined);
+    }
 
     const mpv = new MpvAPI(
         {
@@ -182,7 +223,7 @@ const createMpv = async (data: {
     } catch (error: any) {
         log.error('mpv failed to start', error);
     } finally {
-        await mpv.setMultipleProperties(properties || {});
+        await mpv.setMultipleProperties(sanitizeProperties(properties));
     }
 
     let previousPlaylistPos: number | undefined;
@@ -310,25 +351,27 @@ const setAudioPlayerFallback = (isError: boolean) => {
 };
 
 ipcMain.on('player-set-properties', async (_event, data: Record<string, any>) => {
-    mpvLog({ action: `Setting properties: ${JSON.stringify(data)}`, level: 'debug' });
-    if (data.length === 0) {
+    const safeData = sanitizeProperties(data);
+    mpvLog({ action: `Setting properties: ${JSON.stringify(safeData)}`, level: 'debug' });
+    if (Object.keys(safeData).length === 0) {
         return;
     }
 
     try {
-        if (data.length === 1) {
-            getMpvInstance()?.setProperty(Object.keys(data)[0], Object.values(data)[0]);
+        if (Object.keys(safeData).length === 1) {
+            getMpvInstance()?.setProperty(Object.keys(safeData)[0], Object.values(safeData)[0]);
         } else {
-            getMpvInstance()?.setMultipleProperties(data);
+            getMpvInstance()?.setMultipleProperties(safeData);
         }
     } catch (err: any | NodeMpvError) {
-        mpvLog({ action: `Failed to set properties: ${JSON.stringify(data)}` }, err);
+        mpvLog({ action: `Failed to set properties: ${JSON.stringify(safeData)}` }, err);
     }
 });
 
 ipcMain.handle(
     'player-restart',
     async (_event, data: { extraParameters?: string[]; properties?: Record<string, any> }) => {
+        // Note: any binaryPath in data is deliberately ignored - see resolveMpvBinaryPath.
         try {
             mpvLog({
                 action: `Attempting to initialize mpv with parameters: ${JSON.stringify(data)}`,
@@ -489,6 +532,16 @@ ipcMain.on('player-set-queue', async (_event, current?: string, next?: string, p
         }
     }
 
+    // Validate stream URLs up front so a rejected protocol cannot fall into the
+    // inner catch below (which would treat it as a load failure and press play).
+    try {
+        current = assertPlayableUrl(current);
+        next = assertPlayableUrl(next);
+    } catch (err) {
+        mpvLog({ action: 'Rejected play queue URL' }, err as NodeMpvError);
+        return;
+    }
+
     // When pause is requested (e.g. preload after reload while UI is STOPPED/PAUSED), mpv still
     // briefly resumes on load. Suppress those events so they do not overwrite renderer status.
     const shouldSuppressLoadEvents = pause === true;
@@ -535,7 +588,8 @@ ipcMain.on('player-set-queue-next', async (_event, url?: string) => {
         }
 
         if (url) {
-            getMpvInstance()?.load(url, 'append');
+            const safeUrl = assertPlayableUrl(url);
+            if (safeUrl) getMpvInstance()?.load(safeUrl, 'append');
         }
     } catch (err: any | NodeMpvError) {
         mpvLog({ action: `Failed to set play queue` }, err);
@@ -556,7 +610,8 @@ ipcMain.on('player-auto-next', async (_event, url?: string) => {
             });
 
         if (url) {
-            await getMpvInstance()?.load(url, 'append');
+            const safeUrl = assertPlayableUrl(url);
+            if (safeUrl) await getMpvInstance()?.load(safeUrl, 'append');
         }
     } catch (err: any | NodeMpvError) {
         mpvLog({ action: `Failed to load next song` }, err);

@@ -3036,7 +3036,7 @@ const redactPersistedSecrets = (state: SettingsSlice): SettingsSlice => {
     };
     persisted.remote = { ...state.remote, password: '' };
 
-    return persisted as SettingsSlice;
+    return persisted as unknown as SettingsSlice;
 };
 
 export const useSettingsStoreActions = () => useSettingsStore((state) => state.actions);

@@ -65,6 +65,7 @@ import {
     useOfflineMode,
     useSettingsStore,
 } from '/@/renderer/store/settings.store';
+import { isSafeHttpUrl } from '/@/renderer/utils/normalize-server-url';
 import { sanitize } from '/@/renderer/utils/sanitize';
 import { sortAlbumList, sortSongList } from '/@/shared/api/utils';
 import { ActionIcon, ActionIconGroup } from '/@/shared/components/action-icon/action-icon';
@@ -300,7 +301,7 @@ const AlbumArtistMetadataBiography = ({
                         <Spoiler>
                             <Text>{webBiography.extract}</Text>
                         </Spoiler>
-                        {webBiography.url && (
+                        {isSafeHttpUrl(webBiography.url) && (
                             <Text
                                 component="a"
                                 href={webBiography.url}

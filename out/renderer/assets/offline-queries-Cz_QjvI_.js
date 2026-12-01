@@ -1,2 +1,0 @@
-import{cW as c,cX as l,c8 as o,cY as u,cZ as f,c_ as b,c$ as m}from"./index-oYe_nNLM.js";const y=r=>{o(r)&&!r.response&&u()},s=(r,e)=>({...r,queryFn:async i=>{if(c()){const t=e();if(t!==null)return t}const a=r.queryFn;try{if(!a)throw new Error("Missing queryFn");const t=await a(i);return l(),t}catch(t){y(t);const n=e();if(n!==null)return n;throw t}}}),q=(r,e)=>s(r,()=>f(e)),w=(r,e)=>s(r,()=>b(e)),F=(r,e)=>s(r,()=>m(e));export{w as a,F as b,q as c};
-//# sourceMappingURL=offline-queries-Cz_QjvI_.js.map

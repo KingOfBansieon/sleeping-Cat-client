@@ -1,3 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./index-oYe_nNLM.js","./index-QR95xvqz.css"])))=>i.map(i=>d[i]);
-import{c as a,r,a1 as n,j as e,bI as i,F as o,e0 as l}from"./index-oYe_nNLM.js";import{A as c}from"./animated-page-Bzxhvq6W.js";const m=r.lazy(()=>n(()=>import("./index-oYe_nNLM.js").then(t=>t.he),__vite__mapDeps([0,1]),import.meta.url).then(t=>({default:t.SettingsHeader}))),p=()=>{const t=a.c(1);let s;return t[0]===Symbol.for("react.memo_cache_sentinel")?(s=e.jsx(c,{children:e.jsx(i,{children:e.jsxs(o,{direction:"column",h:"100%",w:"100%",children:[e.jsx(r.Suspense,{fallback:e.jsx(e.Fragment,{}),children:e.jsx(m,{})}),e.jsx(l,{})]})})}),t[0]=s):s=t[0],s};export{p as default};
-//# sourceMappingURL=settings-route-DF_uyHEu.js.map

@@ -4,6 +4,7 @@ import conditionalImportPlugin from 'vite-plugin-conditional-import';
 import dynamicImportPlugin from 'vite-plugin-dynamic-import';
 import { ViteEjsPlugin } from 'vite-plugin-ejs';
 
+import { RENDERER_CSP_PROD } from './src/shared/constants/csp';
 import { kuromojiDictionaryPlugin } from './vite.kuromoji-plugin';
 import { createReactPlugin } from './vite.react-plugin';
 
@@ -16,7 +17,9 @@ const createConfig = (isDevelopment: boolean): UserConfig => ({
             rollupOptions: {
                 external: ['source-map-support'],
             },
-            sourcemap: true,
+            // No sourcemaps in production builds: they ship the original sources
+            // inside the asar.
+            sourcemap: isDevelopment,
         },
         define: {
             'import.meta.env.IS_LINUX': JSON.stringify(currentOSEnv === 'linux'),
@@ -39,7 +42,7 @@ const createConfig = (isDevelopment: boolean): UserConfig => ({
     },
     preload: {
         build: {
-            sourcemap: true,
+            sourcemap: isDevelopment,
         },
         resolve: {
             alias: {
@@ -55,7 +58,7 @@ const createConfig = (isDevelopment: boolean): UserConfig => ({
             modulePreload: {
                 polyfill: false,
             },
-            sourcemap: true,
+            sourcemap: isDevelopment,
             target: electronRendererTarget,
         },
         css: {
@@ -67,7 +70,11 @@ const createConfig = (isDevelopment: boolean): UserConfig => ({
         plugins: [
             createReactPlugin(),
             ...(isDevelopment ? [kuromojiDictionaryPlugin({ emitDictionary: false })] : []),
-            ViteEjsPlugin({ web: false }),
+            ViteEjsPlugin({
+                prod: !isDevelopment,
+                rendererCsp: RENDERER_CSP_PROD,
+                web: false,
+            }),
         ],
         resolve: {
             alias: {

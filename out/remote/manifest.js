@@ -1,2 +1,0 @@
-
-//# sourceMappingURL=manifest.js.map

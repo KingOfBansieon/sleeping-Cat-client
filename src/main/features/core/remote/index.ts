@@ -1,9 +1,8 @@
-import axios from 'axios';
+import { createHash, timingSafeEqual } from 'crypto';
 import { app, ipcMain } from 'electron';
 import { promises, Stats } from 'fs';
 import { readFile } from 'fs/promises';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
-import { createHash, timingSafeEqual } from 'crypto';
 import os from 'os';
 import { join } from 'path';
 import { WebSocket, WebSocketServer, Server as WsServer } from 'ws';
@@ -14,6 +13,8 @@ import manifest from './manifest.json';
 import { isLinux } from '/@/main/env';
 import { getMainWindow } from '/@/main/index';
 import log from '/@/main/logger';
+import { fetchPublicHttp } from '/@/main/utils/safe-fetch';
+import { REMOTE_CSP } from '/@/shared/constants/csp';
 import { QueueSong } from '/@/shared/types/domain-types';
 import {
     ClientEvent,
@@ -59,6 +60,10 @@ declare class StatefulWebSocket extends WebSocket {
 
 let server: Server | undefined;
 let wsServer: undefined | WsServer<typeof StatefulWebSocket>;
+// The host the running server is bound to. Tracked so that authorize() can
+// enforce "no credentials configured => loopback only" even if the listener is
+// (still) on 0.0.0.0, e.g. right after the password was removed.
+let currentBindHost = '127.0.0.1';
 
 const settings: RemoteConfig = {
     enabled: false,
@@ -230,7 +235,14 @@ const getEncoding = (encoding: string | string[]): Encoding => {
 
 const cache = new Map<string, Map<Encoding, [number, Buffer]>>();
 
+const isLoopbackAddress = (address: string) => {
+    const normalized = address.replace(/^::ffff:/, '').replace(/^\[|\]$/g, '');
+    return normalized === '127.0.0.1' || normalized === '::1' || normalized === 'localhost';
+};
+
 function authorize(req: IncomingMessage): boolean {
+    const address = req.socket.remoteAddress ?? '';
+
     if (settings.username || settings.password) {
         // https://stackoverflow.com/questions/23616371/basic-http-authentication-with-node-and-express-4
 
@@ -240,7 +252,9 @@ function authorize(req: IncomingMessage): boolean {
         return safeEqual(login, settings.username) && safeEqual(password, settings.password);
     }
 
-    return true;
+    // No credentials configured: loopback only, even if the listener is still
+    // bound to 0.0.0.0 (e.g. the password was just removed).
+    return currentBindHost === '127.0.0.1' || isLoopbackAddress(address);
 }
 
 /** Constant time comparison, so the length of the secret is not leaked. */
@@ -251,7 +265,7 @@ const safeEqual = (a: string, b: string) => {
     return timingSafeEqual(bufferA, bufferB);
 };
 
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
 
 const localAddresses = () => {
     const addresses = new Set<string>(LOOPBACK_HOSTS);
@@ -294,6 +308,11 @@ const MAX_AUTH_FAILURES = 10;
 const AUTH_LOCKOUT_MS = 60 * 1000;
 
 const registerAuthFailure = (address: string) => {
+    // Cap the map so a flood of spoofed source addresses cannot grow it forever.
+    if (authFailures.size > 1000) {
+        authFailures.clear();
+    }
+
     const entry = authFailures.get(address) ?? { count: 0, lockedUntil: 0 };
     entry.count += 1;
 
@@ -446,7 +465,8 @@ function setOk(
 
     res.setHeader('Content-Type', MIME_TYPES[extension]);
     res.setHeader('ETag', `"${mtimeMs}"`);
-    res.setHeader('Cache-Control', 'public');
+    // HTML must not be cached (it carries the auth flow); static assets may be.
+    res.setHeader('Cache-Control', extension === 'html' ? 'no-store' : 'public');
 
     if (encoding !== 'none') res.setHeader('Content-Encoding', encoding);
     res.end(data);
@@ -464,6 +484,13 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
 
             server = createServer({}, async (req, res) => {
                 const address = req.socket.remoteAddress ?? '';
+
+                // Baseline security headers on every response; the CSP mirrors the
+                // <meta> tag in src/remote/index.html.
+                res.setHeader('Content-Security-Policy', REMOTE_CSP);
+                res.setHeader('X-Content-Type-Options', 'nosniff');
+                res.setHeader('Referrer-Policy', 'no-referrer');
+                res.setHeader('X-Frame-Options', 'DENY');
 
                 if (isLockedOut(address)) {
                     res.statusCode = 429;
@@ -501,6 +528,10 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                         }
                         case '/remote.js': {
                             await serveFile(req, 'remote', 'js', res);
+                            break;
+                        }
+                        case '/sw-register.js': {
+                            await serveFile(req, 'sw-register', 'js', res);
                             break;
                         }
                         default: {
@@ -545,6 +576,7 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
             // Without a password the server only listens on loopback, otherwise
             // every device on the LAN could drive the player.
             const bindHost = settings.password ? '0.0.0.0' : '127.0.0.1';
+            currentBindHost = bindHost;
 
             if (!settings.password) {
                 log.warn('Remote server has no password, binding to loopback only', {
@@ -569,7 +601,9 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                 log.info('Remote client connected', { clients: wsServer?.clients.size });
 
                 if (!isLocalOrigin(request.headers.origin, config.port)) {
-                    log.warn('Remote client rejected, foreign origin', { origin: request.headers.origin });
+                    log.warn('Remote client rejected, foreign origin', {
+                        origin: request.headers.origin,
+                    });
                     ws.close(4003, 'Foreign origin');
 
                     return;
@@ -583,6 +617,15 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                 }
 
                 if (!settings.username && !settings.password) {
+                    // No credentials: loopback clients only, even on a 0.0.0.0 listener.
+                    if (!isLoopbackAddress(address)) {
+                        log.warn('Remote client rejected, loopback only without password', {
+                            address,
+                        });
+                        ws.close(4003, 'Loopback only');
+                        return;
+                    }
+
                     ws.auth = true;
                     sendInitialState(ws);
                 } else {
@@ -745,6 +788,10 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                                 break;
                             }
                             case 'proxy': {
+                                // The URL comes from the music server, so the fetch goes
+                                // through the SSRF guards (protocol allowlist, blocked
+                                // addresses, re-validated redirects, size cap). Error
+                                // details are not forwarded - they can contain internal URLs.
                                 const toFetch = currentState.song?.imageUrl?.replaceAll(
                                     /&(size|width|height)=\d+/g,
                                     '',
@@ -752,25 +799,21 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
 
                                 if (!toFetch) return;
 
-                                axios
-                                    .get(toFetch, { responseType: 'arraybuffer' })
-                                    .then((resp) => {
+                                void fetchPublicHttp(toFetch, { maxBytes: 10 * 1024 * 1024 })
+                                    .then(({ data }) => {
                                         if (ws.readyState === WebSocket.OPEN) {
                                             send({
                                                 client: ws,
-                                                data: Buffer.from(resp.data, 'binary').toString(
-                                                    'base64',
-                                                ),
+                                                data: data.toString('base64'),
                                                 event: 'proxy',
                                             });
                                         }
-                                        return null;
                                     })
-                                    .catch((error) => {
+                                    .catch(() => {
                                         if (ws.readyState === WebSocket.OPEN) {
                                             send({
                                                 client: ws,
-                                                data: error.message,
+                                                data: 'Proxy request failed',
                                                 event: 'error',
                                             });
                                         }
@@ -930,12 +973,31 @@ ipcMain.handle('remote-enable', async (_event, enabled: boolean) => {
 });
 
 ipcMain.handle('remote-port', async (_event, port: number) => {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        return 'Invalid port';
+    }
+
     settings.port = port;
+    return null;
 });
 
+// Re-apply the server config so the bind host is re-evaluated: removing the
+// password must drop the listener back to loopback instead of leaving an
+// unauthenticated server on 0.0.0.0 until the next app start.
+const reapplyServerConfig = () => {
+    if (!settings.enabled) {
+        wsServer?.clients.forEach((client) => client.close(4002));
+        return;
+    }
+
+    void enableServer(settings).catch((error) =>
+        log.error('Failed to re-apply remote server', error),
+    );
+};
+
 ipcMain.on('remote-password', (_event, password: string) => {
-    settings.password = password;
-    wsServer?.clients.forEach((client) => client.close(4002));
+    settings.password = typeof password === 'string' ? password : '';
+    reapplyServerConfig();
 });
 
 ipcMain.handle(
@@ -961,8 +1023,8 @@ ipcMain.handle(
 );
 
 ipcMain.on('remote-username', (_event, username: string) => {
-    settings.username = username;
-    wsServer?.clients.forEach((client) => client.close(4002));
+    settings.username = typeof username === 'string' ? username : '';
+    reapplyServerConfig();
 });
 
 ipcMain.on('update-favorite', (_event, favorite: boolean, serverId: string, ids: string[]) => {

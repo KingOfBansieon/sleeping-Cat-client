@@ -20,7 +20,7 @@ import {
 } from '/@/renderer/features/servers/components/jellyfin-sign-in-method-picker';
 import { useJellyfinQuickConnect } from '/@/renderer/features/servers/hooks/use-jellyfin-quick-connect';
 import { useAuthStoreActions, useServerList } from '/@/renderer/store';
-import { normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
+import { isSafeHttpUrl, normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Group } from '/@/shared/components/group/group';
@@ -189,6 +189,13 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
     };
 
     const handleSubmit = form.onSubmit(async (values) => {
+        if (!isSafeHttpUrl(values.url)) {
+            toast.error({
+                message: t('error.invalidServer'),
+            });
+            return;
+        }
+
         if (serverLock && Object.keys(serverList).length >= 1) {
             toast.error({
                 message: t('error.serverLockSingleServer'),

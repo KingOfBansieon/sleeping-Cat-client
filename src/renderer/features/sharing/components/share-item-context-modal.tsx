@@ -10,7 +10,7 @@ import {
     ShareExpirationUnit,
     useSettingsStoreActions,
 } from '/@/renderer/store/settings.store';
-import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
+import { getServerUrl, isSafeHttpUrl } from '/@/renderer/utils/normalize-server-url';
 import { Accordion } from '/@/shared/components/accordion/accordion';
 import { Button } from '/@/shared/components/button/button';
 import { DateTimePicker } from '/@/shared/components/date-time-picker/date-time-picker';
@@ -222,7 +222,9 @@ export const ShareItemContextModal = ({
 
                 // Make sure we weren't clicking close (otherwise clicking close /also/ opens the url)
                 if (a.target.nodeName !== 'svg') {
-                    window.open(shareUrl);
+                    if (isSafeHttpUrl(shareUrl)) {
+                        window.open(shareUrl);
+                    }
                     toast.hide('share-item-toast');
                 }
             },

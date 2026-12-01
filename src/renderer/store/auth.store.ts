@@ -25,13 +25,13 @@ export interface AuthState {
     serverList: Record<string, ServerListItemWithCredential>;
 }
 
-type ServerWithoutCredential = Omit<ServerListItemWithCredential, 'credential' | 'ndCredential'>;
-
 type PersistedAuthState = {
     currentServer: null | ServerWithoutCredential;
     deviceId: string;
     serverList: Record<string, ServerWithoutCredential>;
 };
+
+type ServerWithoutCredential = Omit<ServerListItemWithCredential, 'credential' | 'ndCredential'>;
 
 /**
  * Session credentials must not rest in localStorage, where any script in the
@@ -39,9 +39,7 @@ type PersistedAuthState = {
  * itself stays in the main process keychain, so a restart re-authenticates from
  * there instead of from the persisted store.
  */
-const withoutCredentials = (
-    server: ServerListItemWithCredential,
-): ServerWithoutCredential => {
+const withoutCredentials = (server: ServerListItemWithCredential): ServerWithoutCredential => {
     const rest: Record<string, unknown> = { ...server };
     delete rest.credential;
     delete rest.ndCredential;

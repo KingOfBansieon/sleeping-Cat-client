@@ -13,6 +13,9 @@ import { Readable } from 'stream';
 
 import { store } from '../settings';
 
+import { resolveWithinRoot } from '/@/main/utils/paths';
+import { resolvePublicHttpUrl } from '/@/main/utils/safe-url';
+
 const INDEX_FILE = 'index.json';
 const PROGRESS_CHANNEL = 'offline-download-progress';
 
@@ -28,6 +31,9 @@ const MAX_CONCURRENT_DOWNLOADS = 3;
 
 /** Covers missing from older downloads are fetched in small batches. */
 const COVER_BACKFILL_CONCURRENCY = 4;
+
+/** Upper bound for a downloaded cover image. */
+const MAX_COVER_BYTES = 10 * 1024 * 1024;
 
 /** Buffered bytes are written in one call instead of one syscall per chunk. */
 const WRITE_BUFFER_BYTES = 1024 * 1024;
@@ -79,38 +85,15 @@ const getIndexPath = () => path.join(getRoot(), INDEX_FILE);
 
 /**
  * File names come from the index file, which the user can point at any folder.
- * Every read, write and delete resolves through here so a prepared index cannot
- * escape the offline root with a ../ fileName.
+ * Every read, write and delete resolves through resolveWithinRoot (from
+ * /@/main/utils/paths) so a prepared index cannot escape the offline root with
+ * a ../ fileName. All call sites pass getRoot() as the root.
  */
-const resolveWithinRoot = (fileName: string) => {
-    const root = path.resolve(getRoot());
-    const resolved = path.resolve(root, fileName);
-
-    if (resolved !== root && !resolved.startsWith(root + path.sep)) {
-        throw new Error('Path escapes the offline folder');
-    }
-
-    return resolved;
-};
+const resolveOfflinePath = (fileName: string) => resolveWithinRoot(getRoot(), fileName);
 
 /** Keys end up in file names, so only keep characters that are safe on every platform. */
 const toFileName = (key: string, extension: string) =>
     `${key.replace(/[^\w.-]/g, '_')}${extension}`;
-
-/**
- * Download URLs come from the renderer, so they are restricted to plain http(s).
- * `net.fetch` would otherwise happily read `file:` URLs and hand local files to
- * the renderer through the offline scheme.
- */
-const assertHttpUrl = (url: string) => {
-    const parsed = new URL(url);
-
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error(`Unsupported download protocol: ${parsed.protocol}`);
-    }
-
-    return url;
-};
 
 /** Only headers the download actually needs, nothing the renderer made up. */
 const ALLOWED_DOWNLOAD_HEADERS = new Set([
@@ -193,12 +176,10 @@ const downloadCover = async (
         return cached;
     }
 
-    const root = getRoot();
-
     for (const extension of IMAGE_EXTENSION_LIST) {
         const fileName = coverFileName(imageUrl, extension);
         const found = await fsPromises
-            .access(path.join(root, fileName))
+            .access(resolveOfflinePath(fileName))
             .then(() => true)
             .catch(() => false);
 
@@ -210,11 +191,19 @@ const downloadCover = async (
     }
 
     try {
-        const response = await net.fetch(assertHttpUrl(imageUrl), {
+        // Renderer-supplied URL: http(s) only, and the host must not resolve to a
+        // blocked address (metadata services etc.).
+        const target = await resolvePublicHttpUrl(imageUrl);
+        const response = await net.fetch(target.toString(), {
             signal: controller?.signal,
         });
 
         if (!response.ok) {
+            return undefined;
+        }
+
+        const contentLength = Number(response.headers.get('content-length'));
+        if (contentLength > MAX_COVER_BYTES) {
             return undefined;
         }
 
@@ -227,12 +216,12 @@ const downloadCover = async (
 
         const buffer = Buffer.from(await response.arrayBuffer());
 
-        if (buffer.length === 0) {
+        if (buffer.length === 0 || buffer.length > MAX_COVER_BYTES) {
             return undefined;
         }
 
         const fileName = coverFileName(imageUrl, extension);
-        await fsPromises.writeFile(path.join(root, fileName), buffer);
+        await fsPromises.writeFile(resolveOfflinePath(fileName), buffer);
         coverFileCache.set(imageUrl, fileName);
 
         return fileName;
@@ -338,7 +327,11 @@ const downloadOne = async (request: OfflineDownloadRequest) => {
             total: 0,
         });
 
-        const response = await net.fetch(assertHttpUrl(request.url), {
+        // Renderer-supplied URL: http(s) only and the host must not resolve to a
+        // blocked address, so the download cannot be aimed at internal metadata
+        // endpoints. LAN/loopback music servers stay reachable on purpose.
+        const target = await resolvePublicHttpUrl(request.url);
+        const response = await net.fetch(target.toString(), {
             headers: filterDownloadHeaders(request.headers),
             signal: controller.signal,
         });
@@ -473,7 +466,7 @@ export const serveOfflineFile = async (key: string, range: null | string): Promi
         return new Response(null, { status: 404, statusText: 'Not Found' });
     }
 
-    const filePath = resolveWithinRoot(item.fileName);
+    const filePath = resolveOfflinePath(item.fileName);
     const mimeType = EXTENSION_MIME[path.extname(item.fileName)] ?? item.mimeType ?? 'audio/mpeg';
 
     try {
@@ -520,7 +513,7 @@ export const serveOfflineCover = async (key: string): Promise<Response> => {
         return new Response(null, { status: 404, statusText: 'Not Found' });
     }
 
-    const filePath = resolveWithinRoot(item.imageFileName);
+    const filePath = resolveOfflinePath(item.imageFileName);
     const mimeType = IMAGE_MIME[path.extname(item.imageFileName)] ?? 'image/jpeg';
 
     try {
@@ -551,7 +544,7 @@ const removeCoverIfUnused = async (index: OfflineIndex, fileName?: string) => {
         return;
     }
 
-    await fsPromises.rm(resolveWithinRoot(fileName), { force: true }).catch(() => undefined);
+    await fsPromises.rm(resolveOfflinePath(fileName), { force: true }).catch(() => undefined);
 };
 
 ipcMain.handle('offline-list', async () => {
@@ -632,9 +625,7 @@ ipcMain.handle('offline-remove', async (_event, key: string) => {
         return false;
     }
 
-    await fsPromises
-        .rm(resolveWithinRoot(item.fileName), { force: true })
-        .catch(() => undefined);
+    await fsPromises.rm(resolveOfflinePath(item.fileName), { force: true }).catch(() => undefined);
 
     delete index.items[key];
     await removeCoverIfUnused(index, item.imageFileName);
@@ -700,7 +691,6 @@ ipcMain.handle('offline-fetch-covers', async (_event, requests: OfflineCoverRequ
 
 ipcMain.handle('offline-clear', async () => {
     const index = await readIndex();
-    const root = getRoot();
     const files = new Set<string>();
 
     for (const item of Object.values(index.items)) {
@@ -713,7 +703,7 @@ ipcMain.handle('offline-clear', async () => {
 
     await Promise.all(
         [...files].map((fileName) =>
-            fsPromises.rm(path.join(root, fileName), { force: true }).catch(() => undefined),
+            fsPromises.rm(resolveOfflinePath(fileName), { force: true }).catch(() => undefined),
         ),
     );
 
@@ -758,7 +748,7 @@ ipcMain.handle('offline-path', async (_event, key: string) => {
     }
 
     try {
-        return resolveWithinRoot(item.fileName);
+        return resolveOfflinePath(item.fileName);
     } catch {
         return null;
     }

@@ -1,7 +1,16 @@
 appId: org.kingofbansieon.sleepingcat
 productName: Sleeping Cat
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
-electronVersion: 43.8.7
+# No electronVersion pin: electron-builder uses the version from package.json/lockfile.
+# Hardening fuses (electron-builder v26 key names): verify the asar at startup and
+# switch off the fuses that would let the app be (mis)used as a plain node process
+# or debug target.
+electronFuses:
+    enableCookieEncryption: true
+    enableEmbeddedAsarIntegrityValidation: true
+    enableNodeCliInspectArguments: false
+    enableNodeOptionsEnvironmentVariable: false
+    runAsNode: false
 directories:
     buildResources: assets
 files:

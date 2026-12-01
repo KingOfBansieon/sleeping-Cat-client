@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component type="desktop-application">
+  <id>org.kingofbansieon.sleepingcat</id>
+  <name>Sleeping Cat</name>
+  <summary>Jellyfin, Navidrome, and OpenSubsonic Compatible Music Player</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <content_rating type="oars-1.1"></content_rating>
+  <description>
+    <p>A modern, cross-platform music player for Jellyfin, Navidrome, and OpenSubsonic servers.</p>
+    <p>Features</p>
+    <ul>
+      <li>MPV player backend</li>
+      <li>Web player backend</li>
+      <li>Jellyfin server support</li>
+      <li>Navidrome server support</li>
+      <li>OpenSubsonic server support</li>
+      <li>Modern UI</li>
+      <li>Offline downloads with covers and a full offline library</li>
+      <li>Scrobble playback to your server</li>
+      <li>Smart playlist editor (Navidrome)</li>
+      <li>Synchronized and unsynchronized lyrics support</li>
+    </ul>
+  </description>
+  <developer id="org.jeffvli">
+    <name>jeffvli</name>
+  </developer>
+  <launchable type="desktop-id">org.kingofbansieon.sleepingcat.desktop</launchable>
+  <url type="homepage">https://github.com/KingOfBansieon/Sleeping-Cat</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The main menu</caption>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browsing an album</caption>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_album_detail.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browsing an artist</caption>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_album_artist_detail.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your offline downloads</caption>
+      <image type="source">https://raw.githubusercontent.com/KingOfBansieon/Sleeping-Cat/development/media/preview_downloads.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+    <category>Music</category>
+  </categories>
+  <releases>
+    <release date="2026-11-29" type="stable" version="0.2.1"></release>
+  </releases>
+</component>

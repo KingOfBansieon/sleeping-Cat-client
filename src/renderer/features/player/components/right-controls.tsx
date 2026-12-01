@@ -1,0 +1,403 @@
+import { t } from 'i18next';
+import { useCallback, useEffect, useState, WheelEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import styles from './right-controls.module.css';
+
+import { PopoverPlayQueue } from '/@/renderer/features/now-playing/components/popover-play-queue';
+import { DlnaCastButton } from '/@/renderer/features/player/components/dlna-cast-button';
+import { DlnaVolumeButton } from '/@/renderer/features/player/components/dlna/volume-button';
+import { PlayerConfig } from '/@/renderer/features/player/components/player-config';
+import { CustomPlayerbarSlider } from '/@/renderer/features/player/components/playerbar-slider';
+import { SleepTimerButton } from '/@/renderer/features/player/components/sleep-timer-button';
+import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { useAudioDevices } from '/@/renderer/features/settings/components/playback/audio-settings';
+import { useCreateFavorite } from '/@/renderer/features/shared/mutations/create-favorite-mutation';
+import { useDeleteFavorite } from '/@/renderer/features/shared/mutations/delete-favorite-mutation';
+import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
+import {
+    useAppStoreActions,
+    useFullScreenPlayerStore,
+    useHotkeySettings,
+    usePlaybackSettings,
+    usePlaybackType,
+    usePlayerData,
+    usePlayerMuted,
+    usePlayerSong,
+    usePlayerVolume,
+    useSetFullScreenPlayerStore,
+    useSettingsStoreActions,
+    useShowFavorites,
+    useSidebarRightExpanded,
+    useSideQueueType,
+    useVolumeWheelStep,
+    useVolumeWidth,
+} from '/@/renderer/store';
+import { useFullScreenPlayerStoreActions } from '/@/renderer/store/full-screen-player.store';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
+import { Flex } from '/@/shared/components/flex/flex';
+import { useMediaQuery } from '/@/shared/hooks/use-media-query';
+import { useThrottledCallback } from '/@/shared/hooks/use-throttled-callback';
+import { useThrottledValue } from '/@/shared/hooks/use-throttled-value';
+import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
+import { PlayerType } from '/@/shared/types/types';
+
+const calculateVolumeUp = (volume: number, volumeWheelStep: number) => {
+    let volumeToSet: number;
+    const newVolumeGreaterThanHundred = volume + volumeWheelStep > 100;
+    if (newVolumeGreaterThanHundred) {
+        volumeToSet = 100;
+    } else {
+        volumeToSet = volume + volumeWheelStep;
+    }
+
+    return volumeToSet;
+};
+const calculateVolumeDown = (volume: number, volumeWheelStep: number) => {
+    let volumeToSet: number;
+    const newVolumeLessThanZero = volume - volumeWheelStep < 0;
+    if (newVolumeLessThanZero) {
+        volumeToSet = 0;
+    } else {
+        volumeToSet = volume - volumeWheelStep;
+    }
+
+    return volumeToSet;
+};
+
+export const RightControls = () => {
+    const showFavorites = useShowFavorites();
+    const playbackType = usePlaybackType();
+    return (
+        <Flex align="flex-end" direction="column" h="100%" justify="center" px="1rem" py="0.5rem">
+            <Flex align="center" className={styles.controls} wrap="nowrap">
+                <DlnaCastButton />
+                <SleepTimerButton />
+                <PlayerConfig />
+                <LyricsButton />
+                {showFavorites && <FavoriteButton />}
+                <QueueButton />
+                {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
+            </Flex>
+        </Flex>
+    );
+};
+
+const QueueButton = () => {
+    const { t } = useTranslation();
+    const isSidebarRightExpanded = useSidebarRightExpanded();
+    const { setSideBar } = useAppStoreActions();
+    const sideQueueType = useSideQueueType();
+    const { bindings } = useHotkeySettings();
+    const [popoverOpened, setPopoverOpened] = useState(false);
+    const handleToggleQueue = () => {
+        if (sideQueueType === 'sideQueue') setSideBar({ rightExpanded: !isSidebarRightExpanded });
+        else setPopoverOpened((prev) => !prev);
+    };
+    useHotkeys([
+        [bindings.toggleQueue.isGlobal ? '' : bindings.toggleQueue.hotkey, handleToggleQueue],
+    ]);
+    if (sideQueueType === 'sideQueue') {
+        return (
+            <ActionIcon
+                icon={isSidebarRightExpanded ? 'panelRightClose' : 'panelRightOpen'}
+                iconProps={{ size: 'xl' }}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleQueue();
+                }}
+                size="md"
+                tooltip={{
+                    label: t('player.viewQueue'),
+                    openDelay: 0,
+                }}
+                variant="subtle"
+            />
+        );
+    }
+    return (
+        <PopoverPlayQueue
+            onClose={() => setPopoverOpened(false)}
+            onToggle={(e) => {
+                e.stopPropagation();
+                handleToggleQueue();
+            }}
+            opened={popoverOpened}
+        />
+    );
+};
+
+const LyricsButton = () => {
+    const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
+    const activeTab = useFullScreenPlayerStore((state) => state.activeTab);
+    const { setStore } = useFullScreenPlayerStoreActions();
+    const { expanded: isFullScreenPlayerExpanded } = useFullScreenPlayerStore();
+
+    return (
+        <ActionIcon
+            icon="microphone"
+            iconProps={{
+                color: activeTab === 'lyrics' && isFullScreenPlayerExpanded ? 'primary' : undefined,
+                size: 'xl',
+            }}
+            onClick={(e) => {
+                e.stopPropagation();
+                if (!isFullScreenPlayerExpanded) {
+                    setStore({ activeTab: 'lyrics' });
+                    setFullScreenPlayerStore({ expanded: true });
+                } else {
+                    setStore({ activeTab: activeTab === 'lyrics' ? '' : 'lyrics' });
+                }
+            }}
+            role="button"
+            size="md"
+            tooltip={{
+                label: t('player.lyrics'),
+                openDelay: 0,
+            }}
+            variant="subtle"
+        />
+    );
+};
+
+const FavoriteButton = () => {
+    const currentSong = usePlayerSong();
+    const { bindings } = useHotkeySettings();
+    const addToFavoritesMutation = useCreateFavorite({});
+    const removeFromFavoritesMutation = useDeleteFavorite({});
+    const handleAddToFavorites = (song: QueueSong | undefined) => {
+        if (!song?.id) return;
+        addToFavoritesMutation.mutate({
+            apiClientProps: { serverId: song._serverId || '' },
+            query: { id: [song.id], type: LibraryItem.SONG },
+        });
+    };
+    const handleRemoveFromFavorites = (song: QueueSong | undefined) => {
+        if (!song?.id) return;
+        removeFromFavoritesMutation.mutate({
+            apiClientProps: { serverId: song._serverId || '' },
+            query: { id: [song.id], type: LibraryItem.SONG },
+        });
+    };
+    const handleToggleFavorite = (song: QueueSong | undefined) => {
+        if (!song?.id) return;
+        song.userFavorite ? handleRemoveFromFavorites(song) : handleAddToFavorites(song);
+    };
+    useFavoritePreviousSongHotkeys({
+        handleAddToFavorites,
+        handleRemoveFromFavorites,
+        handleToggleFavorite,
+    });
+    useHotkeys([
+        [
+            bindings.favoriteCurrentAdd.isGlobal ? '' : bindings.favoriteCurrentAdd.hotkey,
+            () => handleAddToFavorites(currentSong),
+        ],
+        [
+            bindings.favoriteCurrentRemove.isGlobal ? '' : bindings.favoriteCurrentRemove.hotkey,
+            () => handleRemoveFromFavorites(currentSong),
+        ],
+        [
+            bindings.favoriteCurrentToggle.isGlobal ? '' : bindings.favoriteCurrentToggle.hotkey,
+            () => handleToggleFavorite(currentSong),
+        ],
+    ]);
+    return (
+        <ActionIcon
+            icon="favorite"
+            iconProps={{ fill: currentSong?.userFavorite ? 'primary' : undefined, size: 'xl' }}
+            onClick={(e) => {
+                e.stopPropagation();
+                handleToggleFavorite(currentSong);
+            }}
+            size="md"
+            tooltip={{
+                label: currentSong?.userFavorite ? t('player.unfavorite') : t('player.favorite'),
+                openDelay: 0,
+            }}
+            variant="subtle"
+        />
+    );
+};
+
+const useFavoritePreviousSongHotkeys = ({
+    handleAddToFavorites,
+    handleRemoveFromFavorites,
+    handleToggleFavorite,
+}: {
+    handleAddToFavorites: (song: QueueSong | undefined) => void;
+    handleRemoveFromFavorites: (song: QueueSong | undefined) => void;
+    handleToggleFavorite: (song: QueueSong | undefined) => void;
+}) => {
+    const { bindings } = useHotkeySettings();
+    const { previousSong } = usePlayerData();
+    useHotkeys([
+        [
+            bindings.favoritePreviousAdd.isGlobal ? '' : bindings.favoritePreviousAdd.hotkey,
+            () => handleAddToFavorites(previousSong),
+        ],
+        [
+            bindings.favoritePreviousRemove.isGlobal ? '' : bindings.favoritePreviousRemove.hotkey,
+            () => handleRemoveFromFavorites(previousSong),
+        ],
+        [
+            bindings.favoritePreviousToggle.isGlobal ? '' : bindings.favoritePreviousToggle.hotkey,
+            () => handleToggleFavorite(previousSong),
+        ],
+    ]);
+};
+
+const VolumeButton = () => {
+    const { bindings } = useHotkeySettings();
+    const volume = usePlayerVolume();
+    const muted = usePlayerMuted();
+    const volumeWheelStep = useVolumeWheelStep();
+    const volumeWidth = useVolumeWidth();
+    const { decreaseVolume, increaseVolume, mediaToggleMute, setVolume } = usePlayer();
+    // The slider is the first thing to go when the playerbar gets tight, the icon
+    // keeps working for mute and wheel volume changes.
+    const showVolumeSlider = useMediaQuery('(min-width: 1280px)');
+
+    const playbackType = usePlaybackType();
+    const playbackSettings = usePlaybackSettings();
+    const { setSettings } = useSettingsStoreActions();
+    const audioDevices = useAudioDevices(playbackType);
+
+    const currentAudioDeviceId =
+        playbackType === PlayerType.LOCAL
+            ? playbackSettings.mpvAudioDeviceId
+            : playbackSettings.audioDeviceId;
+
+    const handleSelectAudioDevice = useCallback(
+        (deviceId: null | string) => {
+            setSettings({
+                playback:
+                    playbackType === PlayerType.LOCAL
+                        ? { mpvAudioDeviceId: deviceId }
+                        : { audioDeviceId: deviceId },
+            });
+        },
+        [playbackType, setSettings],
+    );
+
+    const [sliderValue, setSliderValue] = useState(volume);
+
+    const throttledVolume = useThrottledValue(sliderValue, 100);
+
+    // Sync throttled value to actual volume
+    useEffect(() => {
+        setVolume(throttledVolume);
+    }, [throttledVolume, setVolume]);
+
+    // Sync external volume changes to local state
+    useEffect(() => {
+        setSliderValue(volume);
+    }, [volume]);
+
+    const handleVolumeDown = useCallback(() => {
+        decreaseVolume(volumeWheelStep);
+    }, [decreaseVolume, volumeWheelStep]);
+
+    const handleVolumeUp = useCallback(() => {
+        increaseVolume(volumeWheelStep);
+    }, [increaseVolume, volumeWheelStep]);
+
+    const handleVolumeSlider = useCallback((e: number) => {
+        setSliderValue(e);
+    }, []);
+
+    const handleMute = useCallback(() => {
+        mediaToggleMute();
+    }, [mediaToggleMute]);
+
+    const handleVolumeWheel = useCallback(
+        (e: WheelEvent<HTMLButtonElement | HTMLDivElement>) => {
+            let volumeToSet;
+            if (e.deltaY > 0 || e.deltaX > 0) {
+                volumeToSet = calculateVolumeDown(volume, volumeWheelStep);
+            } else {
+                volumeToSet = calculateVolumeUp(volume, volumeWheelStep);
+            }
+
+            setVolume(volumeToSet);
+        },
+        [setVolume, volume, volumeWheelStep],
+    );
+
+    const handleVolumeDownThrottled = useThrottledCallback(handleVolumeDown, 100);
+    const handleVolumeUpThrottled = useThrottledCallback(handleVolumeUp, 100);
+
+    useHotkeys([
+        [bindings.volumeDown.isGlobal ? '' : bindings.volumeDown.hotkey, handleVolumeDownThrottled],
+        [bindings.volumeUp.isGlobal ? '' : bindings.volumeUp.hotkey, handleVolumeUpThrottled],
+        [bindings.volumeMute.isGlobal ? '' : bindings.volumeMute.hotkey, handleMute],
+    ]);
+
+    return (
+        <>
+            <ContextMenu>
+                <ContextMenu.Target>
+                    {/*
+                     * ActionIcon renders a Mantine Tooltip wrapper, which does not
+                     * forward the onContextMenu/ref that Radix injects via asChild to
+                     * the underlying button. Wrap in a real DOM node so right-click
+                     * reliably opens the menu.
+                     */}
+                    <div style={{ alignItems: 'center', display: 'flex' }}>
+                        <ActionIcon
+                            icon={muted ? 'volumeMute' : volume > 50 ? 'volumeMax' : 'volumeNormal'}
+                            iconProps={{
+                                color: muted ? 'muted' : undefined,
+                                size: 'xl',
+                            }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleMute();
+                            }}
+                            onWheel={handleVolumeWheel}
+                            size="md"
+                            tooltip={{
+                                label: muted ? t('player.muted') : volume,
+                                openDelay: 0,
+                            }}
+                            variant="subtle"
+                        />
+                    </div>
+                </ContextMenu.Target>
+                <ContextMenu.Content>
+                    <ContextMenu.Item
+                        isSelected={!currentAudioDeviceId}
+                        onSelect={() => handleSelectAudioDevice(null)}
+                    >
+                        {t('setting.audioDeviceDefault', { defaultValue: 'System default' })}
+                    </ContextMenu.Item>
+                    {audioDevices.length > 0 && <ContextMenu.Divider />}
+                    {audioDevices.map((device) => (
+                        <ContextMenu.Item
+                            isSelected={device.value === currentAudioDeviceId}
+                            key={device.value}
+                            onSelect={() => handleSelectAudioDevice(device.value)}
+                        >
+                            {device.label || device.value}
+                        </ContextMenu.Item>
+                    ))}
+                </ContextMenu.Content>
+            </ContextMenu>
+            {showVolumeSlider ? (
+                <CustomPlayerbarSlider
+                    max={100}
+                    min={0}
+                    onChange={handleVolumeSlider}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                    }}
+                    onWheel={handleVolumeWheel}
+                    size={6}
+                    value={sliderValue}
+                    w={volumeWidth}
+                />
+            ) : null}
+        </>
+    );
+};

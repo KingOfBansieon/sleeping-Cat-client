@@ -1,0 +1,12 @@
+import './autodiscover';
+import './dlna';
+import './custom-themes';
+import './listenbrainz';
+import './lyrics';
+import './offline';
+import './player';
+import './remote';
+import './settings';
+import './discord-rpc';
+import './tag-editor';
+import './visualizer';

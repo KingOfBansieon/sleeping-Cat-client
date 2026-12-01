@@ -1,0 +1,14 @@
+.controls {
+    gap: var(--theme-spacing-xs);
+    min-width: 0;
+}
+
+/*
+ * The icon row has to survive narrow windows, where the playerbar gives it a
+ * third of the width. Tighten the gap first, before anything has to clip.
+ */
+@media (width < 1200px) {
+    .controls {
+        gap: 6px;
+    }
+}

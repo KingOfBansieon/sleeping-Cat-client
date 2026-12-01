@@ -1,0 +1,40 @@
+/**
+ * Sleeping Cat palette.
+ *
+ * Three groups, all applied on :root:
+ * - --color-1 .. --color-3: analogous base colors (navy, purple, magenta)
+ * - --color-accent-*: accent ramp, dark to light
+ * - --color-neutral-*: neutral ramp, dark to gray
+ *
+ * The accent and neutral ramps both use the steps 50..950, so they are namespaced
+ * here instead of sharing the raw --color-50 .. --color-950 names.
+ */
+
+:root {
+    --color-1: #040621;
+    --color-2: #100421;
+    --color-3: #1f0421;
+    --color-accent-50: #f1e8fc;
+    --color-accent-100: #d7c0f7;
+    --color-accent-200: #be98f2;
+    --color-accent-300: #a570ed;
+    --color-accent-400: #8b49e8;
+    --color-accent-500: #7221e4;
+    --color-accent-600: #5e18c0;
+    --color-accent-700: #4a1398;
+    --color-accent-800: #370e70;
+    --color-accent-900: #230948;
+    --color-accent-950: #100421;
+    --color-accent-default: var(--color-accent-950);
+    --color-neutral-50: #100421;
+    --color-neutral-100: #191429;
+    --color-neutral-200: #241e32;
+    --color-neutral-300: #2e293b;
+    --color-neutral-400: #393545;
+    --color-neutral-500: #45404e;
+    --color-neutral-600: #504d58;
+    --color-neutral-700: #5c5962;
+    --color-neutral-800: #68666c;
+    --color-neutral-900: #747376;
+    --color-neutral-950: #808080;
+}

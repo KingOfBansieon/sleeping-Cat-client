@@ -56,6 +56,10 @@ export const downloadSongsForOffline = async (
                     container: song.container,
                     discNumber: song.discNumber,
                     duration: song.duration,
+                    genres: (song.genres ?? []).map((genre) => ({
+                        id: genre.id,
+                        name: genre.name,
+                    })),
                     imageId: song.imageId,
                     mbzRecordingId: song.mbzRecordingId ?? null,
                     name: song.name,

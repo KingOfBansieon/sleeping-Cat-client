@@ -176,11 +176,16 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                 if (albumIds.length === 0) return;
 
                 const filter = (song: Song) => {
-                    if (song.albumArtists.some((artist) => artist.id === albumArtistId)) {
+                    // routeId is the id the page was opened with; on the plain
+                    // artist route the albumArtistId param is empty, and offline
+                    // songs only carry the album artist, so the name is the fallback.
+                    if (song.albumArtists.some((artist) => artist.id === routeId)) {
                         return true;
                     }
 
-                    return song.artists.some((artist) => artist.id === albumArtistId);
+                    return song.artists.some(
+                        (artist) => artist.id === routeId || artist.name === routeId,
+                    );
                 };
 
                 addToQueueByFetch(
@@ -202,7 +207,6 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                 groupingType,
                 artistReleaseTypeItems,
                 t,
-                albumArtistId,
             ],
         );
 

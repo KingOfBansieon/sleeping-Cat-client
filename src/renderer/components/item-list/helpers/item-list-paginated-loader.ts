@@ -69,7 +69,7 @@ export const useItemListPaginatedLoader = ({
         ...listCountQuery,
         queryFn: async (context) => {
             if (isServerUnreachable()) {
-                return offlineListCount(itemType);
+                return offlineListCount(itemType, query);
             }
 
             try {
@@ -77,7 +77,7 @@ export const useItemListPaginatedLoader = ({
                     ((ctx: typeof context) => Promise<number>) | undefined;
 
                 if (!run) {
-                    return offlineListCount(itemType);
+                    return offlineListCount(itemType, query);
                 }
 
                 const total = await run(context);
@@ -88,7 +88,7 @@ export const useItemListPaginatedLoader = ({
                 // Without a server the counts come from the downloads on disk.
                 markServerUnreachable();
 
-                return offlineListCount(itemType);
+                return offlineListCount(itemType, query);
             }
         },
     });

@@ -46,6 +46,7 @@ export interface OfflineSongMeta {
     container: null | string;
     discNumber: number;
     duration: number;
+    genres?: { id: string; name: string }[];
     imageId: null | string;
     mbzRecordingId?: null | string;
     name: string;

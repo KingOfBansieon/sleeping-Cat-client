@@ -2,15 +2,19 @@ import type { OfflineItem } from '/@/shared/types/offline-types';
 
 import { getItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { useOfflineStore } from '/@/renderer/features/offline/offline-store';
+import { sortSongList } from '/@/shared/api/utils';
 import {
     Album,
     AlbumArtist,
     AlbumArtistListSort,
     AlbumListResponse,
     AlbumListSort,
+    Genre,
     LibraryItem,
+    RelatedArtist,
     ServerType,
     Song,
+    SongListSort,
     SortOrder,
 } from '/@/shared/types/domain-types';
 import { offlineCoverUrl } from '/@/shared/types/offline-types';
@@ -23,16 +27,40 @@ import { offlineCoverUrl } from '/@/shared/types/offline-types';
 export const offlineItemToSong = (item: OfflineItem): Song => {
     const meta = item.song;
 
+    // The artist entries are what makes artist links (player bar, album header)
+    // and artist filters work without a server, so they are rebuilt from the
+    // stored meta instead of staying empty.
+    const albumArtist: RelatedArtist = {
+        id: meta.albumArtistId || meta.albumArtistName || meta.artistName,
+        imageId: meta.imageId ?? null,
+        imageUrl: null,
+        name: meta.albumArtistName || meta.artistName,
+        userFavorite: false,
+        userRating: null,
+    };
+    const artist: RelatedArtist = { ...albumArtist, name: meta.artistName || albumArtist.name };
+    const genres: Genre[] = (meta.genres ?? []).map((genre) => ({
+        _itemType: LibraryItem.GENRE,
+        _serverId: item.serverId,
+        _serverType: meta.serverType as ServerType,
+        albumCount: null,
+        id: genre.id,
+        imageId: null,
+        imageUrl: null,
+        name: genre.name,
+        songCount: null,
+    }));
+
     return {
         _itemType: LibraryItem.SONG,
         _serverId: item.serverId,
         _serverType: meta.serverType as ServerType,
         album: meta.album,
         albumArtistName: meta.albumArtistName,
-        albumArtists: [],
+        albumArtists: albumArtist.id ? [albumArtist] : [],
         albumId: meta.albumId,
         artistName: meta.artistName,
-        artists: [],
+        artists: artist.name ? [artist] : [],
         bitDepth: null,
         bitRate: 0,
         blurHash: null,
@@ -50,7 +78,7 @@ export const offlineItemToSong = (item: OfflineItem): Song => {
         explicitStatus: null,
         folderId: null,
         gain: null,
-        genres: [],
+        genres,
         id: item.songId,
         imageId: meta.imageId,
         imageUrl: coverUrl([item]),
@@ -137,14 +165,22 @@ const coverUrl = (items: OfflineItem[]) => {
 export const offlineAlbumFromItems = (items: OfflineItem[]): Album => {
     const first = items[0];
     const meta = first.song;
+    const albumArtist: RelatedArtist = {
+        id: meta.albumArtistId || meta.albumArtistName || meta.artistName,
+        imageId: meta.imageId ?? null,
+        imageUrl: null,
+        name: meta.albumArtistName || meta.artistName,
+        userFavorite: false,
+        userRating: null,
+    };
 
     return {
         _itemType: LibraryItem.ALBUM,
         _serverId: first.serverId,
         _serverType: meta.serverType as ServerType,
         albumArtistName: meta.albumArtistName || meta.artistName,
-        albumArtists: [],
-        artists: [],
+        albumArtists: albumArtist.id ? [albumArtist] : [],
+        artists: albumArtist.id ? [albumArtist] : [],
         blurHash: null,
         comment: null,
         createdAt: first.downloadedAt,
@@ -277,18 +313,30 @@ export const offlineItemsForAlbum = (albumId: string) => {
     );
 };
 
-export const offlineItemsForArtist = (artistId: string) =>
-    Object.values(useOfflineStore.getState().items).filter((item) => {
-        if (item.song.albumArtistId === artistId) {
-            return true;
-        }
+/** decodeURIComponent throws on malformed input (e.g. a stray '%'), ids may contain it. */
+const safeDecode = (value: string) => {
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+};
 
-        return (
-            item.song.albumArtistName === artistId ||
-            item.song.artistName === artistId ||
-            item.song.albumArtistName === decodeURIComponent(artistId)
-        );
-    });
+/** Matches an item to an artist id or name, including the URL-encoded form of a name. */
+const matchesArtist = (item: OfflineItem, artistId: string) => {
+    const decoded = safeDecode(artistId);
+
+    return (
+        item.song.albumArtistId === artistId ||
+        item.song.albumArtistName === artistId ||
+        item.song.artistName === artistId ||
+        item.song.albumArtistName === decoded ||
+        item.song.artistName === decoded
+    );
+};
+
+export const offlineItemsForArtist = (artistId: string) =>
+    Object.values(useOfflineStore.getState().items).filter((item) => matchesArtist(item, artistId));
 
 const toAlbumListResponse = (groups: OfflineItem[][]): AlbumListResponse => {
     const items = groups.map((group) => offlineAlbumFromItems(group));
@@ -477,34 +525,137 @@ export const offlineSongList = (): Song[] => offlineLists().songs;
 export const offlinePage = <T>(items: T[], startIndex: number, limit: number) =>
     items.slice(startIndex, startIndex + limit);
 
-/** Items for one page of a list view, used when the server is unreachable. */
-export const offlineListPage = (itemType: LibraryItem, query: Record<string, any>) => {
+const toIdList = (value: unknown): string[] => {
+    if (Array.isArray(value)) {
+        return value.filter((entry): entry is string => typeof entry === 'string' && entry !== '');
+    }
+
+    return typeof value === 'string' && value !== '' ? [value] : [];
+};
+
+const searchTermOf = (query: Record<string, any>) =>
+    typeof query?.searchTerm === 'string' ? query.searchTerm.trim().toLowerCase() : '';
+
+/**
+ * Applies the list filters the server would apply (artist/album/genre ids and
+ * the search term) to the offline index. Without this, every filtered list -
+ * e.g. the songs tab of an artist - would show the whole library starting at
+ * the alphabetically first entry.
+ */
+const filterOfflineItems = (items: OfflineItem[], query: Record<string, any>): OfflineItem[] => {
+    let result = items;
+
+    const albumIds = toIdList(query?.albumIds);
+    if (albumIds.length > 0) {
+        const wanted = new Set(albumIds.flatMap((id) => [id, safeDecode(id)]));
+        result = result.filter(
+            (item) =>
+                wanted.has(item.song.albumId) ||
+                wanted.has(item.key) ||
+                (item.song.album ? wanted.has(item.song.album) : false),
+        );
+    }
+
+    const artistIds = [...toIdList(query?.artistIds), ...toIdList(query?.albumArtistIds)];
+    if (artistIds.length > 0) {
+        result = result.filter((item) => artistIds.some((id) => matchesArtist(item, id)));
+    }
+
+    const genreIds = toIdList(query?.genreIds);
+    if (genreIds.length > 0) {
+        const wanted = new Set(genreIds);
+        // Items downloaded before genres were stored have no genre ids and
+        // cannot be attributed to the requested genre.
+        result = result.filter((item) =>
+            (item.song.genres ?? []).some((genre) => wanted.has(genre.id)),
+        );
+    }
+
+    const searchTerm = searchTermOf(query);
+    if (searchTerm) {
+        result = result.filter((item) =>
+            [item.song.name, item.song.album, item.song.artistName, item.song.albumArtistName].some(
+                (value) => value?.toLowerCase().includes(searchTerm),
+            ),
+        );
+    }
+
+    return result;
+};
+
+/**
+ * Items for one page of a list view, used when the server is unreachable.
+ * The query filters (artistIds, albumIds, genreIds, searchTerm, sort) are
+ * applied to the offline index, so filtered pages like an artist's songs
+ * only contain that artist's downloads.
+ */
+export const offlineListPage = (itemType: LibraryItem, query: Record<string, any> = {}) => {
     const limit = Number(query?.limit ?? 100);
     const startIndex = Number(query?.startIndex ?? 0);
-    const all: (Album | AlbumArtist | Song)[] =
-        itemType === LibraryItem.ALBUM
-            ? offlineAlbumList()
-            : itemType === LibraryItem.SONG
-              ? offlineSongList()
-              : itemType === LibraryItem.ALBUM_ARTIST || itemType === LibraryItem.ARTIST
-                ? offlineAlbumArtistList()
-                : [];
+    const sortOrder = (query?.sortOrder as SortOrder) ?? SortOrder.ASC;
+    let all: (Album | AlbumArtist | Song)[];
+
+    if (itemType === LibraryItem.ALBUM) {
+        // Album search matches the album itself, not its tracks, so the item
+        // level search term is dropped before grouping.
+        const items = filterOfflineItems(
+            sortOfflineItems(Object.values(useOfflineStore.getState().items)),
+            { ...query, searchTerm: undefined },
+        );
+        let albums = groupOfflineItemsByAlbum(items).map((group) => offlineAlbumFromItems(group));
+
+        const searchTerm = searchTermOf(query);
+        if (searchTerm) {
+            albums = albums.filter(
+                (album) =>
+                    album.name.toLowerCase().includes(searchTerm) ||
+                    album.albumArtistName.toLowerCase().includes(searchTerm),
+            );
+        }
+
+        if (query?.sortBy === AlbumListSort.RANDOM) {
+            // Keep the stable shuffle of the index generation instead of
+            // reshuffling on every page.
+            const wanted = new Set(albums.map((album) => album.id));
+            albums = offlineLists().albumsShuffled.filter((album) => wanted.has(album.id));
+        } else if (query?.sortBy) {
+            albums = sortOfflineAlbums(albums, query.sortBy as AlbumListSort, sortOrder);
+        }
+
+        all = albums;
+    } else if (itemType === LibraryItem.SONG) {
+        let songs = filterOfflineItems(
+            sortOfflineItems(Object.values(useOfflineStore.getState().items)),
+            query,
+        ).map((item) => offlineItemToSong(item));
+
+        if (query?.sortBy) {
+            songs = sortSongList(songs, query.sortBy as SongListSort, sortOrder);
+        }
+
+        all = songs;
+    } else if (itemType === LibraryItem.ALBUM_ARTIST || itemType === LibraryItem.ARTIST) {
+        let artists = offlineAlbumArtistList();
+
+        const searchTerm = searchTermOf(query);
+        if (searchTerm) {
+            artists = artists.filter((artist) => artist.name.toLowerCase().includes(searchTerm));
+        }
+
+        if (query?.sortBy === AlbumArtistListSort.RANDOM) {
+            const wanted = new Set(artists.map((artist) => artist.id));
+            artists = offlineLists().artistsShuffled.filter((artist) => wanted.has(artist.id));
+        } else if (query?.sortBy) {
+            artists = sortOfflineArtists(artists, query.sortBy as AlbumArtistListSort, sortOrder);
+        }
+
+        all = artists;
+    } else {
+        all = [];
+    }
 
     return limit > 0 ? offlinePage(all, startIndex, limit) : all;
 };
 
-export const offlineListCount = (itemType: LibraryItem) => {
-    if (itemType === LibraryItem.ALBUM) {
-        return offlineAlbumList().length;
-    }
-
-    if (itemType === LibraryItem.SONG) {
-        return offlineSongList().length;
-    }
-
-    if (itemType === LibraryItem.ALBUM_ARTIST || itemType === LibraryItem.ARTIST) {
-        return offlineAlbumArtistList().length;
-    }
-
-    return 0;
-};
+export const offlineListCount = (itemType: LibraryItem, query: Record<string, any> = {}) =>
+    offlineListPage(itemType, { ...query, limit: -1, startIndex: 0 }).length;
